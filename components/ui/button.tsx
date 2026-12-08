@@ -5,12 +5,12 @@ type ButtonProps = React.ComponentProps<"button"> &
     VariantProps<typeof buttonVariants>
 
 const buttonVariants = cva(
-    "rounded-lg text-base font-semibold w-fit",
+    "rounded-lg text-base font-semibold w-fit duration-150 cursor-pointer",
     {
         variants: {
             variant: {
                 default: "bg-primary text-primary-foreground hover:bg-primary/90",
-                secondry: "bg-background text-foreground hover:bg-primary/90",
+                secondry: "bg-background text-foreground hover:bg-primary hover:text-white ",
                 outline: "border border-primary bg-background text-primary",
             },
             size: {
