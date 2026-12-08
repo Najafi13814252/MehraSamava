@@ -1,15 +1,33 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { cn } from "@/lib/cn";
+import localFont from 'next/font/local'
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
+const arad = localFont({
+  src: [
+    {
+      path: '../public/fonts/AradFD-RegularDots3.woff2',
+      weight: '400',
+      style: 'normal'
+    },
+    {
+      path: '../public/fonts/AradFD-MediumDots3.woff2',
+      weight: '500',
+      style: 'normal'
+    },
+    {
+      path: '../public/fonts/AradFD-SemiBoldDots3.woff2',
+      weight: '600',
+      style: 'normal'
+    },
+    {
+      path: '../public/fonts/AradFD-BoldDots3.woff2',
+      weight: '700',
+      style: 'normal'
+    }
+  ],
+  variable: "--font-arad",
+  display: 'swap',
 });
 
 export const metadata: Metadata = {
@@ -21,7 +39,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      dir="rtl"
+      className={cn("h-full", "antialiased", arad.variable, "font-arad")}
     >
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
