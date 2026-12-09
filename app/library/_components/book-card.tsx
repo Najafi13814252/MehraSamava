@@ -1,19 +1,24 @@
+import { Circle } from "@hugeicons/core-free-icons"
+import { HugeiconsIcon } from "@hugeicons/react"
 import Image from "next/image"
 
 function BookCard() {
-  return (
-    <div>
-        <Image src="" width={80} height={100} alt=""/>
+    return (
+        <div className="bg-gray-100 rounded-lg flex flex-col p-2 gap-y-2 max-w-50 cursor-pointer border border-gray-100 hover:border-primary duration-200">
+            <div className="relative w-full aspect-3/3.5 mx-auto">
+                <Image src="/hero.webp" fill alt="book" className="rounded-md object-cover"/>
+            </div>
 
-        <div>
-            <p></p>
-            <div>
-                <p></p>
-                <p></p>
+            <div className="space-y-2">
+                <p className="font-medium">داستان رویان</p>
+                <div className="flex items-center gap-x-2 text-sm">
+                    <p>دوره اول</p>
+                    <HugeiconsIcon icon={Circle} className="fill-gray-200 text-gray-200 size-2" />
+                    <p className="text-primary">70% تخفیف</p>
+                </div>
             </div>
         </div>
-    </div>
-  )
+    )
 }
 
 export default BookCard
