@@ -4,6 +4,13 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
 
+  --color-foreground-1: var(--text-grade-1);
+  --color-foreground-2: var(--text-grade-2);
+
+  --color-gray-middle: var(--gray-middle);
+  --color-gray-low: var(--gray-low);
+  --color-gray-light: var(--gray-light);
+
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
 
@@ -13,8 +20,13 @@
 :root {
   --background: #ffffff;
   --foreground: #111111;
+  --gray-middle: #E4E4E4;
+  --gray-low: #EDEDED;
+  --gray-light: #F7F7F7;
   --primary: #B72237;
   --primary-foreground: #ffffff;
+  --text-grade-1: #444444;
+  --text-grade-2: #767676;
 }
 
 @layer base {

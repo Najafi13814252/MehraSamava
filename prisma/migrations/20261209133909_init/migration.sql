@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "Book" ALTER COLUMN "price" SET DEFAULT 0,
+ALTER COLUMN "discount" SET DEFAULT 0;

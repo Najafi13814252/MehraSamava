@@ -150,7 +150,7 @@ function LoginPage() {
                     ? handleSendOtp
                     : handleVerifyOtp
             }
-            className="w-sm flex flex-col gap-y-4 items-center"
+            className="flex flex-col gap-y-4 items-center px-4"
         >
             <Image
                 src="/mehra-logo.svg"
@@ -167,8 +167,8 @@ function LoginPage() {
                     </span>
 
                     {/* Phone */}
-                    <div className="flex flex-col gap-1 w-full">
-                        <label htmlFor="phone" className="text-sm">
+                    <div className="flex flex-col gap-2 w-full">
+                        <label htmlFor="phone" className="text-xs text-foreground-1">
                             شماره همراه
                         </label>
 
@@ -188,14 +188,14 @@ function LoginPage() {
                                 )
                             }
                             placeholder="09123456789"
-                            className="bg-gray-100 border border-gray-200 rounded py-2 px-3 outline-none focus:border-gray-400"
+                            className="bg-gray-light border border-gray-middle rounded-lg py-2 px-3 outline-none focus:border-gray-400"
                             disabled={loading}
                         />
                     </div>
 
                     {/* Name */}
-                    <div className="flex flex-col gap-1 w-full">
-                        <label htmlFor="name" className="text-sm">
+                    <div className="flex flex-col gap-2 w-full">
+                        <label htmlFor="name" className="text-xs text-foreground-1">
                             نام و نام‌خانوادگی
                         </label>
 
@@ -205,8 +205,7 @@ function LoginPage() {
                             autoComplete="name"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
-                            placeholder="نام و نام‌خانوادگی"
-                            className="bg-gray-100 border border-gray-200 rounded py-2 px-3 outline-none focus:border-gray-400"
+                            className="bg-gray-light border border-gray-middle rounded-lg py-2 px-3 outline-none focus:border-gray-400"
                             disabled={loading}
                         />
                     </div>

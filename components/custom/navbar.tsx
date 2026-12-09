@@ -6,8 +6,10 @@ import { Suspense } from "react"
 
 function Navbar() {
     return (
-        <nav className="flex justify-between items-center py-2.5 mx-32">
-            <Image src="/mehra-logo.svg" width={80} height={80} alt="logo" />
+        <nav className="flex justify-between items-center py-1 pl-2 border-b border-gray-middle">
+            <Link href="/" className="cursor-pointer">
+                <Image src="/mehra-logo.svg" width={52} height={52} alt="logo" />
+            </Link>
 
             <Suspense>
                 <AuthHandler />
@@ -25,7 +27,7 @@ async function AuthHandler() {
         <>
             {user ? (
                 <div className="flex items-center gap-x-2">
-                    <p>کتابخانه من</p>
+                    <p className="text-sm">کتابخانه من</p>
 
                     <Link href="/login">
                         <Button variant="user">حساب کاربری</Button>

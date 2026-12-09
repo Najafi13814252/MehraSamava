@@ -50,8 +50,8 @@ model Book {
   imageUrl        String
   title           String
   description     String
-  price           Int
-  discount        Int
+  price           Int    @default(0)
+  discount        Int    @default(0)
   author          String
   narrator        String
   publisher       String

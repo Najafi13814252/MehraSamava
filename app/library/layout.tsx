@@ -3,10 +3,10 @@ import { ReactNode } from "react";
 
 export default function LibraryLayout({ children }: { children: ReactNode }) {
     return (
-        <div>
+        <div className="space-y-4">
             <Navbar />
 
-            <main className="p-6 mx-32">
+            <main>
                 {children}
             </main>
         </div>
