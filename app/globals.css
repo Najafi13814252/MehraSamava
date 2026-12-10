@@ -1,4 +1,6 @@
 @import "tailwindcss";
+@import "react-h5-audio-player/lib/styles.css";
+
 
 @theme inline {
   --color-background: var(--background);
@@ -13,6 +15,7 @@
 
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--hover-color);
 
   --font-arad: var(--font-arad);
 }
@@ -27,6 +30,7 @@
   --primary-foreground: #ffffff;
   --text-grade-1: #444444;
   --text-grade-2: #767676;
+  --hover-color: #6C0917;
 }
 
 @layer base {
@@ -37,4 +41,32 @@
   html {
     @apply font-arad;
   }
+}
+
+.rhap_container {
+  direction: ltr;
+  box-shadow: none;
+  background: transparent;
+  padding: 0;
+  font-family: inherit;
+}
+
+.rhap_progress-indicator,
+.rhap_progress-filled {
+  background: #B72237;
+}
+
+.rhap_progress-indicator {
+  width: 12px;
+  height: 12px;
+  top: -4px;
+}
+
+.rhap_main-controls-button {
+  color: #B72237;
+}
+
+.rhap_time {
+  color: #767676;
+  font-size: 12px;
 }

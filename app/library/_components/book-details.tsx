@@ -1,15 +1,20 @@
-import { Button } from "@/components/ui/button"
 import { getBookById } from "@/data/book"
-import { ArrowLeft, Music02Icon } from "@hugeicons/core-free-icons"
+import { ArrowLeft, Gift, Music02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import Image from "next/image"
 import Link from "next/link"
+import { Button } from "@/components/ui/button"
 
 async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) {
     const { bookId } = await params
     const book = await getBookById(bookId)
+
+    const price = book?.price ?? 0;
+    const discount = book?.discount ?? 0;
+
+    const finalPrice = price - (price * discount) / 100;
     return (
-        <section className="relative space-y-6 pb-96 px-4">
+        <section className="relative space-y-6 pb-60 px-4">
             {/* Breadcrumb */}
             <div className="flex items-center gap-x-1.5 text-xs">
                 <Link href="/library" className="text-foreground-2">کتاب‌های صوتی</Link>
@@ -19,11 +24,12 @@ async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) 
 
             {/* Image */}
             <div className="relative w-50 aspect-3/3.5 mx-auto">
-                <Image src={book?.imageUrl ?? ""} fill alt="book" className="rounded-md object-cover" />
+                <Image src={book?.imageUrl ?? ""} fill alt={book?.title ?? "book"} className="rounded-md object-cover" />
             </div>
 
-            {/* Title */}
+
             <div className="space-y-4 w-full">
+                {/* Title */}
                 <div className="flex items-center justify-between">
                     <h3 className="font-bold">{book?.title}</h3>
                     <p className="text-foreground-2 text-sm">دوره اول</p>
@@ -50,7 +56,7 @@ async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) 
                 </div>
 
                 {/* Audio */}
-                <div className="flex items-center justify-between bg-gray-light rounded-lg p-2">
+                <Link href={`/library/${bookId}/listen`} className="flex items-center justify-between bg-gray-light rounded-lg p-2">
                     <div className="flex items-center gap-x-2">
                         <div className="bg-white p-1 rounded-full w-fit">
                             <div className="bg-primary/15 w-fit rounded-full p-1.5">
@@ -62,25 +68,37 @@ async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) 
                     </div>
 
                     <HugeiconsIcon icon={ArrowLeft} className="size-5" />
-                </div>
+                </Link>
 
-                {/* Price */}
-                <div className="absolute bottom-0 right-0 flex items-center justify-between w-full px-4 py-2 border-t border-t-gray-middle">
-                    {book?.discount > 0 ? (
-                        <div>
-                            <div className="flex items-center gap-x-2">
-                                <p className="line-through text-foreground-2 text-sm">{(book?.price)?.toLocaleString('fa-ir')}</p>
-                                <span className="bg-primary text-white rounded-lg px-1.5 py-1 text-xs">% {book?.discount}</span>
-                            </div>
-
-                            <p className="font-bold">{(book?.price - ((book?.price * book?.discount) / 100)).toLocaleString('fa-ir')} تومان</p>
+                {/* Contest */}
+                <div className="bg-primary/10 rounded-lg p-3 space-y-4">
+                    <div className="flex items-center gap-x-2">
+                        <div className="w-fit rounded-full p-1.5 bg-linear-to-b from-[#F9D5D9] to-[#FFF0F1]">
+                            <HugeiconsIcon icon={Gift} className="size-6 text-primary-hover" />
                         </div>
-                    ) : (
-                        <p className="font-bold">{(book?.price)?.toLocaleString('fa-ir')} تومان</p>
-                    )}
-
-                    <Button size="lg">خرید</Button>
+                        <span className="font-bold">مسابقه کتاب صوتی!</span>
+                    </div>
+                    <p className="text-sm text-foreground-2">اگه از تجریش تا دروازه دولت کتاب گوش بدی… هر رفت‌وآمد فرصت شنیدن بخشی از کتابه. بعد از شنیدن، برداشتت رو بفرست یا به ۲۰ سؤال چهارگزینه‌ای جواب بده.</p>
+                    <Button>شرکت در مسابقه</Button>
                 </div>
+            </div>
+
+            {/* Price */}
+            <div className="absolute bottom-0 right-0 flex items-center justify-between w-full px-4 py-2 border-t border-t-gray-middle">
+                {discount > 0 ? (
+                    <div>
+                        <div className="flex items-center gap-x-2">
+                            <p className="line-through text-foreground-2 text-sm">{(book?.price)?.toLocaleString('fa-ir')}</p>
+                            <span className="bg-primary text-white rounded-lg px-1.5 py-1 text-xs">% {book?.discount}</span>
+                        </div>
+
+                        <p className="font-bold">{finalPrice.toLocaleString('fa-ir')} تومان</p>
+                    </div>
+                ) : (
+                    <p className="font-bold">{price.toLocaleString('fa-ir')} تومان</p>
+                )}
+
+                <Button size="lg">خرید</Button>
             </div>
         </section>
     )
