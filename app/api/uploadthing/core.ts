@@ -1,24 +1,41 @@
-import { getCurrentUser } from "@/lib/auth/session";
-import { createUploadthing, type FileRouter } from "uploadthing/next";
+import { createUploadthing, type FileRouter } from "uploadthing/next"
+import { UploadThingError } from "uploadthing/server"
+import { getCurrentUser } from "@/lib/auth/session"
 
-const f = createUploadthing();
+const f = createUploadthing()
 
-const handleAuth = async () => {
+async function adminOnly() {
     const user = await getCurrentUser()
-    if (!user?.id) throw new Error("Unauthorized")
-    return { user }
+    if (!user || user.role !== "ADMIN") throw new UploadThingError("دسترسی غیرمجاز")
+    return { userId: user.id }
+}
+
+async function loggedIn() {
+    const user = await getCurrentUser()
+    if (!user) throw new UploadThingError("ابتدا وارد شوید")
+    return { userId: user.id }
 }
 
 export const ourFileRouter = {
-    courseImage: f({ image: { maxFileSize: "4MB", maxFileCount: 1 } })
-        .middleware(() => handleAuth())
-        .onUploadComplete(() => { }),
-    courseAttachment: f(["text", "image", "video", "audio", "pdf"])
-        .middleware(() => handleAuth())
-        .onUploadComplete(() => { }),
-    chapterVideo: f({ video: { maxFileSize: "512GB", maxFileCount: 1 } })
-        .middleware(() => handleAuth())
-        .onUploadComplete(() => { }),
-} satisfies FileRouter;
+    // بنرها
+    bannerImage: f({ image: { maxFileSize: "4MB", maxFileCount: 1 } })
+        .middleware(adminOnly)
+        .onUploadComplete(({ file }) => ({ url: file.ufsUrl, key: file.key })),
 
-export type OurFileRouter = typeof ourFileRouter;
+    // جلد کتاب
+    bookCover: f({ image: { maxFileSize: "4MB", maxFileCount: 1 } })
+        .middleware(adminOnly)
+        .onUploadComplete(({ file }) => ({ url: file.ufsUrl, key: file.key })),
+
+    // فایل صوتی فصل‌ها (چندتایی)
+    chapterAudio: f({ audio: { maxFileSize: "256MB", maxFileCount: 20 } })
+        .middleware(adminOnly)
+        .onUploadComplete(({ file }) => ({ url: file.ufsUrl, key: file.key, name: file.name })),
+
+    // صوت شرکت‌کننده در مسابقه (کاربر عادی)
+    contestVoice: f({ audio: { maxFileSize: "16MB", maxFileCount: 1 } })
+        .middleware(loggedIn)
+        .onUploadComplete(({ file }) => ({ url: file.ufsUrl, key: file.key })),
+} satisfies FileRouter
+
+export type OurFileRouter = typeof ourFileRouter

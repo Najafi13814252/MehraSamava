@@ -12,10 +12,10 @@ import { cn } from "@/lib/cn"
 
 const items = [
   { href: "/dashboard", label: "نمای کلی", icon: Home01Icon },
-  { href: "/dashboard/banners", label: "بنرها", icon: Image01Icon },
-  { href: "/dashboard/users", label: "کاربران و پرداخت‌ها", icon: UserMultipleIcon },
-  { href: "/dashboard/books", label: "کتاب‌ها", icon: Book02Icon },
-  { href: "/dashboard/contests", label: "مسابقه و قرعه‌کشی", icon: Gift },
+  { href: "/admin-panel/banners", label: "بنرها", icon: Image01Icon },
+  { href: "/admin-panel/users", label: "کاربران و پرداخت‌ها", icon: UserMultipleIcon },
+  { href: "/admin-panel/books", label: "کتاب‌ها", icon: Book02Icon },
+  { href: "/admin-panel/contests", label: "مسابقه و قرعه‌کشی", icon: Gift },
 ]
 
 export default function Sidebar({ adminName }: { adminName: string }) {
