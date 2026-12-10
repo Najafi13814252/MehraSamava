@@ -11,6 +11,7 @@ model User {
   id        String   @id @default(cuid())
   name      String
   mobile    String   @unique
+  role      Role     @default(USER)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -58,6 +59,71 @@ model Book {
   publisher       String
   audioPublishing String
   orderItems      OrderItem[]
+  chapters        Chapter[]
+  contests        Contest[]
+}
+
+model Chapter {
+  id       String @id @default(cuid())
+  bookId   String
+  title    String
+  audioUrl String
+  duration Int    @default(0) // ثانیه
+  position Int
+
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([bookId, position])
+}
+
+model Banner {
+  id        String   @id @default(cuid())
+  title     String
+  imageUrl  String
+  link      String?
+  position  Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+}
+
+model Contest {
+  id        String   @id @default(cuid())
+  bookId    String
+  title     String
+  startsAt  DateTime
+  endsAt    DateTime
+  isActive  Boolean  @default(true)
+  questions Json? // ۲۰ سؤال چهارگزینه‌ای
+  createdAt DateTime @default(now())
+
+  book    Book           @relation(fields: [bookId], references: [id])
+  entries ContestEntry[]
+  draws   Draw[]
+}
+
+model ContestEntry {
+  id        String   @id @default(cuid())
+  contestId String
+  userId    String
+  type      String // VOICE | QUIZ
+  voiceUrl  String?
+  answers   Json?
+  score     Int?
+  createdAt DateTime @default(now())
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
+
+  @@unique([contestId, userId])
+}
+
+model Draw {
+  id        String   @id @default(cuid())
+  contestId String
+  prize     String
+  winnerId  String? // userId برنده
+  drawnAt   DateTime @default(now())
+
+  contest Contest @relation(fields: [contestId], references: [id], onDelete: Cascade)
 }
 
 model Order {
@@ -132,4 +198,9 @@ enum PaymentStatus {
   PAID
   FAILED
   UNKNOWN
+}
+
+enum Role {
+  ADMIN
+  USER
 }

@@ -35,9 +35,11 @@ async function AuthHandler() {
                         <Link href="/login">
                             <Button variant="user">حساب کاربری</Button>
                         </Link>
-                        <Button>
-                            <HugeiconsIcon icon={ShoppingBag03Icon} className="size-5" />
-                        </Button>
+                        {user.role === "ADMIN" && (
+                            <Link href="/admin-panel/users">
+                                <Button>پنل ادمین</Button>
+                            </Link>
+                        )}
                     </div>
                 </div>
             ) : (

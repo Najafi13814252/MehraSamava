@@ -1,0 +1,32 @@
+import { ReactNode } from "react"
+
+export type Column<T> = { header: string; cell: (row: T) => ReactNode }
+
+export default function DataTable<T>({
+    columns, rows, empty = "موردی یافت نشد.",
+}: { columns: Column<T>[]; rows: T[]; empty?: string }) {
+    return (
+        <div className="bg-white border border-gray-middle rounded-lg overflow-x-auto">
+            <table className="w-full text-sm">
+                <thead className="bg-gray-light text-foreground-2">
+                    <tr>
+                        {columns.map(c => (
+                            <th key={c.header} className="text-right font-medium px-4 py-3">{c.header}</th>
+                        ))}
+                    </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-low">
+                    {rows.length === 0 ? (
+                        <tr><td colSpan={columns.length} className="text-center py-10 text-foreground-2">{empty}</td></tr>
+                    ) : rows.map((row, i) => (
+                        <tr key={i} className="hover:bg-gray-light/60">
+                            {columns.map(c => (
+                                <td key={c.header} className="px-4 py-3">{c.cell(row)}</td>
+                            ))}
+                        </tr>
+                    ))}
+                </tbody>
+            </table>
+        </div>
+    )
+}
