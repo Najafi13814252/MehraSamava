@@ -4,6 +4,7 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import Image from "next/image"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+// import { PaymentButton } from "./payment-button"
 
 async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) {
     const { bookId } = await params
@@ -98,6 +99,18 @@ async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) 
                     <p className="font-bold">{price.toLocaleString('fa-ir')} تومان</p>
                 )}
 
+                {/* <PaymentButton
+                    items={[
+                        {
+                            bookId: "book_id_123",
+                            quantity: 1,
+                        },
+                        {
+                            bookId: "book_id_456",
+                            quantity: 2,
+                        },
+                    ]}
+                /> */}
                 <Button size="lg">خرید</Button>
             </div>
         </section>

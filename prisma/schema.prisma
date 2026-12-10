@@ -15,6 +15,7 @@ model User {
   updatedAt DateTime @updatedAt
 
   sessions Session[]
+  orders   Order[]
 }
 
 model Otp {
@@ -46,7 +47,7 @@ model Session {
 }
 
 model Book {
-  id              String @id @default(cuid())
+  id              String      @id @default(cuid())
   imageUrl        String
   title           String
   description     String
@@ -56,4 +57,79 @@ model Book {
   narrator        String
   publisher       String
   audioPublishing String
+  orderItems      OrderItem[]
+}
+
+model Order {
+  id     String      @id @default(cuid())
+  userId String
+  amount Int
+  status OrderStatus @default(PENDING)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  paidAt    DateTime?
+
+  user     User        @relation(fields: [userId], references: [id])
+  items    OrderItem[]
+  payments Payment[]
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model OrderItem {
+  id      String @id @default(cuid())
+  orderId String
+  bookId  String
+
+  title     String
+  unitPrice Int
+  quantity  Int    @default(1)
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  book  Book  @relation(fields: [bookId], references: [id], onDelete: Restrict)
+
+  @@unique([orderId, bookId])
+  @@index([bookId])
+}
+
+model Payment {
+  id String @id @default(cuid())
+
+  orderId     String
+  amount      Int
+  description String?
+
+  authority String? @unique
+  refId     BigInt? @unique
+
+  status PaymentStatus @default(PENDING)
+
+  cardPan String?
+
+  gatewayMessage String?
+  gatewayCode    Int?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  paidAt    DateTime?
+
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+
+  @@index([orderId, status])
+  @@index([createdAt])
+}
+
+enum OrderStatus {
+  PENDING
+  PAID
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  UNKNOWN
 }

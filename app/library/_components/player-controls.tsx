@@ -64,7 +64,7 @@ export function PlayerControls({ onPlaylistClick }: Props) {
     };
 
     return (
-        <div className="w-full bg-white p-4" dir="ltr">
+        <div className="w-full bg-white px-4" dir="ltr">
 
             {/* Progress Bar */}
             <div className="flex items-center gap-3" dir="ltr">

@@ -18,6 +18,7 @@ const buttonVariants = cva(
                 default:
                     "p-2",
                 lg: "px-16 py-2",
+                full: "w-full",
                 icon: "size-9",
                 "icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",
                 "icon-sm": "size-8",

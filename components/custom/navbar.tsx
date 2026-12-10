@@ -3,6 +3,8 @@ import { Button } from "../ui/button"
 import Link from "next/link"
 import { getCurrentUser } from "@/lib/auth/session"
 import { Suspense } from "react"
+import { HugeiconsIcon } from "@hugeicons/react"
+import { ShoppingBag03Icon } from "@hugeicons/core-free-icons"
 
 function Navbar() {
     return (
@@ -29,9 +31,14 @@ async function AuthHandler() {
                 <div className="flex items-center gap-x-2">
                     <p className="text-sm">کتابخانه من</p>
 
-                    <Link href="/login">
-                        <Button variant="user">حساب کاربری</Button>
-                    </Link>
+                    <div className="flex items-center gap-2">
+                        <Link href="/login">
+                            <Button variant="user">حساب کاربری</Button>
+                        </Link>
+                        <Button>
+                            <HugeiconsIcon icon={ShoppingBag03Icon} className="size-5" />
+                        </Button>
+                    </div>
                 </div>
             ) : (
                 <Link href="/login">

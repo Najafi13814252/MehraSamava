@@ -6,6 +6,10 @@ import {
 
 const OTP_SECRET = process.env.OTP_SECRET!;
 
+if (!OTP_SECRET) {
+    throw new Error("OTP_SECRET is not configured");
+}
+
 export function generateOtp(): string {
     return randomInt(100000, 1000000).toString();
 }

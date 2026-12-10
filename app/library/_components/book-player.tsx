@@ -16,7 +16,7 @@ async function BookPlayer({ params }: { params: Promise<{ bookId: string }> }) {
         {audioBook?.title}
       </Link>
 
-      <div className="mt-4 flex flex-col items-center gap-y-6">
+      <div className="mt-4 flex flex-col items-center gap-y-8">
         <div className="relative w-50 aspect-2/2.5 mx-auto">
           <Image src={audioBook?.imageUrl ?? ""} fill alt={audioBook?.title ?? "book"} className="rounded-md object-cover" />
         </div>
@@ -24,18 +24,20 @@ async function BookPlayer({ params }: { params: Promise<{ bookId: string }> }) {
         <span className="text-sm">نام فهرست کتاب</span>
 
         <AudioPlayer audioUrl="/audio-01.mp3" />
-      </div>
 
-      {/* Contest */}
-      <div className="bg-primary/10 rounded-lg p-3 space-y-4 m-4">
-        <div className="flex items-center gap-x-2">
-          <div className="w-fit rounded-full p-1.5 bg-linear-to-b from-[#F9D5D9] to-[#FFF0F1]">
-            <HugeiconsIcon icon={Gift} className="size-6 text-primary-hover" />
+        {/* Contest */}
+        <div className="bg-primary/10 rounded-lg p-3 space-y-4 m-4">
+          <div className="flex items-center gap-x-2">
+            <div className="w-fit rounded-full p-1.5 bg-linear-to-b from-[#F9D5D9] to-[#FFF0F1]">
+              <HugeiconsIcon icon={Gift} className="size-6 text-primary-hover" />
+            </div>
+            <span className="font-bold">مسابقه کتاب صوتی!</span>
           </div>
-          <span className="font-bold">مسابقه کتاب صوتی!</span>
+          <p className="text-sm text-foreground-2">اگه از تجریش تا دروازه دولت کتاب گوش بدی… هر رفت‌وآمد فرصت شنیدن بخشی از کتابه. بعد از شنیدن، برداشتت رو بفرست یا به ۲۰ سؤال چهارگزینه‌ای جواب بده.</p>
+          <Link href="/contest">
+            <Button>شرکت در مسابقه</Button>
+          </Link>
         </div>
-        <p className="text-sm text-foreground-2">اگه از تجریش تا دروازه دولت کتاب گوش بدی… هر رفت‌وآمد فرصت شنیدن بخشی از کتابه. بعد از شنیدن، برداشتت رو بفرست یا به ۲۰ سؤال چهارگزینه‌ای جواب بده.</p>
-        <Button>شرکت در مسابقه</Button>
       </div>
     </section>
   )
