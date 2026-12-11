@@ -1,0 +1,45 @@
+import "server-only"
+
+import type { Prisma } from "@/generated/prisma/client"
+import { prisma } from "@/lib/prisma"
+import { requireAdmin } from "@/lib/auth/admin"
+
+export const PAGE_SIZE = 20
+
+export async function getUsers({ q, page }: { q: string; page: number }) {
+    await requireAdmin()
+
+    const where: Prisma.UserWhereInput = q
+        ? { OR: [{ name: { contains: q, mode: "insensitive" } }, { mobile: { contains: q } }] }
+        : {}
+
+    const [total, users] = await Promise.all([
+        prisma.user.count({ where }),
+        prisma.user.findMany({
+            where,
+            orderBy: { createdAt: "desc" },
+            skip: (page - 1) * PAGE_SIZE,
+            take: PAGE_SIZE,
+            include: { orders: { select: { status: true, amount: true } } },
+        }),
+    ])
+
+    return { total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)), users }
+}
+
+export async function getUserDetail(id: string) {
+    await requireAdmin()
+
+    return prisma.user.findUnique({
+        where: { id },
+        include: {
+            orders: {
+                orderBy: { createdAt: "desc" },
+                include: {
+                    items: { select: { title: true } },
+                    payments: { orderBy: { createdAt: "desc" } },
+                },
+            },
+        },
+    })
+}

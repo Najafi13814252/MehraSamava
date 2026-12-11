@@ -36,7 +36,7 @@ async function AuthHandler() {
                             <Button variant="user">حساب کاربری</Button>
                         </Link>
                         {user.role === "ADMIN" && (
-                            <Link href="/admin-panel/users">
+                            <Link href="/admin-panel">
                                 <Button>پنل ادمین</Button>
                             </Link>
                         )}

@@ -225,29 +225,21 @@ async function handleCallback(
         });
 
         // 8. بررسی پاسخ درگاه
-        if (
-            !verification.success ||
-            verification.amount == null ||
-            verification.refId == null ||
-            !Number.isSafeInteger(verification.amount) ||
-            verification.refId !== refId ||
-            verification.amount !== payment.amount
-        ) {
+        const amountMismatch =
+            verification.amount != null && verification.amount !== payment.amount
+        const refMismatch =
+            verification.refId != null && verification.refId !== refId
+
+        if (!verification.success || amountMismatch || refMismatch) {
             await prisma.payment.update({
                 where: { id: payment.id },
                 data: {
                     status: "UNKNOWN",
-                    gatewayMessage: JSON.stringify(
-                        verification.raw
-                    ).slice(0, 2000),
+                    refId: BigInt(refId), // برای استعلام مجدد از پنل
+                    gatewayMessage: JSON.stringify(verification.raw).slice(0, 2000),
                 },
-            });
-
-            return resultRedirect(
-                request,
-                "pending",
-                payment.orderId
-            );
+            })
+            return resultRedirect(request, "pending", payment.orderId)
         }
 
         // 9. ثبت نهایی پرداخت
