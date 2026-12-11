@@ -1,0 +1,118 @@
+"use client"
+
+import { useState } from "react"
+import Image from "next/image"
+import Link from "next/link"
+
+import { Button, buttonVariants } from "@/components/ui/button"
+import { cn } from "@/lib/cn"
+
+type Method = "mehra" | "online"
+
+const methods: {
+    id: Method
+    title: string
+    description: string
+    disabled?: boolean
+}[] = [
+        { id: "mehra", title: "پرداخت با مهراکارت", description: "پرداخت آسان با مهرا" },
+        { id: "online", title: "پرداخت آنلاین", description: "خرید از طریق کارت‌های بانکی", disabled: true },
+    ]
+
+function CheckoutForm({ bookId }: { bookId: string }) {
+    const [method, setMethod] = useState<Method | null>(null)
+    const [loading, setLoading] = useState(false)
+    const [error, setError] = useState("")
+
+    async function handleConfirm() {
+        if (method !== "mehra" || loading) return
+
+        setError("")
+        setLoading(true)
+
+        try {
+            const response = await fetch("/api/payments", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ bookId, method }),
+            })
+
+            const result = await response.json()
+
+            if (!response.ok || !result.paymentUrl) {
+                throw new Error(result.message || "خطا در ایجاد پرداخت")
+            }
+
+            // انتقال به صفحه درگاه؛ loading تا تغییر صفحه فعال می‌ماند
+            window.location.assign(result.paymentUrl)
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "خطا در پرداخت")
+            setLoading(false)
+        }
+    }
+
+    return (
+        <>
+            <section className="space-y-3">
+                <h2 className="text-lg font-bold">روش پرداخت</h2>
+
+                {methods.map((item) => (
+                    <label
+                        key={item.id}
+                        className={cn(
+                            "flex items-center gap-x-3 rounded-lg border bg-white p-3 transition-colors",
+                            item.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
+                            method === item.id ? "border-primary" : "border-gray-middle"
+                        )}
+                    >
+                        {item.id === "mehra" && (
+                            <Image src="/mehra-logo.svg" width={40} height={40} alt="" />
+                        )}
+
+                        <div className="flex-1">
+                            <p className="text-sm font-bold">{item.title}</p>
+                            <p className="text-xs text-foreground-2">
+                                {item.disabled ? "به‌زودی" : item.description}
+                            </p>
+                        </div>
+
+                        <input
+                            type="radio"
+                            name="method"
+                            value={item.id}
+                            checked={method === item.id}
+                            disabled={item.disabled || loading}
+                            onChange={() => setMethod(item.id)}
+                            className="size-5 accent-primary"
+                        />
+                    </label>
+                ))}
+
+                {error && (
+                    <p role="alert" className="text-sm text-red-500">
+                        {error}
+                    </p>
+                )}
+            </section>
+
+            <div className="fixed inset-x-0 bottom-0 flex gap-x-3 border-t border-gray-middle bg-white p-4">
+                <Button
+                    onClick={handleConfirm}
+                    disabled={method !== "mehra" || loading}
+                    className="flex-1 py-3 disabled:opacity-50"
+                >
+                    {loading ? "در حال انتقال..." : "تایید"}
+                </Button>
+
+                <Link
+                    href={`/library/${bookId}`}
+                    className={cn(buttonVariants({ variant: "outline" }), "flex-1 py-3 text-center")}
+                >
+                    لغو
+                </Link>
+            </div>
+        </>
+    )
+}
+
+export default CheckoutForm

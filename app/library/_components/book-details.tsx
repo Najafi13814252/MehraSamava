@@ -3,8 +3,8 @@ import { ArrowLeft, Gift, Music02Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import Image from "next/image"
 import Link from "next/link"
-import { Button } from "@/components/ui/button"
-// import { PaymentButton } from "./payment-button"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { getFinalPrice } from "@/lib/payment/pricing"
 
 async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) {
     const { bookId } = await params
@@ -13,7 +13,7 @@ async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) 
     const price = book?.price ?? 0;
     const discount = book?.discount ?? 0;
 
-    const finalPrice = price - (price * discount) / 100;
+    const finalPrice = getFinalPrice({ price, discount })
     return (
         <section className="relative space-y-6 pb-60 px-4">
             {/* Breadcrumb */}
@@ -99,19 +99,9 @@ async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) 
                     <p className="font-bold">{price.toLocaleString('fa-ir')} تومان</p>
                 )}
 
-                {/* <PaymentButton
-                    items={[
-                        {
-                            bookId: "book_id_123",
-                            quantity: 1,
-                        },
-                        {
-                            bookId: "book_id_456",
-                            quantity: 2,
-                        },
-                    ]}
-                /> */}
-                <Button size="lg">خرید</Button>
+                <Link href={`/checkout/${bookId}`} className={buttonVariants({ size: "lg" })}>
+                    خرید
+                </Link>
             </div>
         </section>
     )

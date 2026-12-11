@@ -1,309 +1,227 @@
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
-
-import {
-    verifyMehraPayment,
-    MERCHANT_ID,
-} from "@/lib/payment/mehra";
-
-interface CallbackPayload {
-    ReturnMessage?: {
-        Status?: string;
-        Message?: string;
-    };
-
-    Data?: {
-        MerchantId?: string;
-        Authority?: string;
-        RefId?: number | string;
-        OrderId?: string;
-        Status?: string;
-        ErrorMessage?: string;
-    };
-}
+import { getMerchantId, verifyMehraPayment } from "@/lib/payment/mehra";
 
 interface CallbackInfo {
     authority: string;
-    refId: number;
     merchantId: string;
     orderId?: string;
-    status?: string;
+    refId: number; // در انصراف 0 است
+    status?: string; // "108" = انصراف | "0" یا خالی = موفق
 }
 
-function resultRedirect(
-    request: NextRequest,
-    status: string,
-    orderId?: string
-) {
-    const url = new URL("/payment/result", request.url);
+function resultRedirect(status: string, orderId?: string) {
+    const base = process.env.APP_URL ?? "http://localhost:3000";
+    const url = new URL("/payment/result", base);
 
     url.searchParams.set("status", status);
-
-    if (orderId) {
-        url.searchParams.set("orderId", orderId);
-    }
+    if (orderId) url.searchParams.set("orderId", orderId);
 
     return NextResponse.redirect(url, 303);
 }
 
-// دریافت اطلاعات Callback در حالت GET
-function getCallbackFromQuery(
-    request: NextRequest
-): CallbackInfo | null {
-    const params = request.nextUrl.searchParams;
-
-    const authority = params.get("Authority");
-    const refId = Number(params.get("RefId"));
-    const merchantId = params.get("MerchantId");
-
-    if (
-        !authority ||
-        !merchantId ||
-        !Number.isSafeInteger(refId) ||
-        refId <= 0
-    ) {
-        return null;
+function pick(params: URLSearchParams, name: string) {
+    for (const [key, value] of params) {
+        if (key.toLowerCase() === name.toLowerCase()) return value;
     }
+    return null;
+}
+
+function toRefId(value: unknown) {
+    const n = Number(value ?? 0);
+    return Number.isSafeInteger(n) && n >= 0 ? n : 0;
+}
+
+// حالت CallBackPostFlag = false
+function parseGet(request: NextRequest): CallbackInfo | null {
+    const p = request.nextUrl.searchParams;
+
+    const authority = pick(p, "Authority");
+    const merchantId = pick(p, "MerchantId");
+
+    if (!authority || !merchantId) return null;
 
     return {
         authority,
-        refId,
         merchantId,
-        orderId: params.get("OrderId") ?? undefined,
-        status: params.get("Status") ?? undefined,
+        orderId: pick(p, "OrderId") ?? undefined,
+        refId: toRefId(pick(p, "RefId")),
+        status: pick(p, "Status") ?? undefined,
     };
 }
 
-// دریافت اطلاعات Callback در حالت POST
-async function getCallbackFromPost(
-    request: NextRequest
-): Promise<CallbackInfo | null> {
-    const formData = await request.formData();
+// حالت CallBackPostFlag = true
+async function parsePost(request: NextRequest): Promise<CallbackInfo | null> {
+    const form = await request.formData();
+    const payload = form.get("payload");
 
-    const payload = formData.get("payload");
+    if (typeof payload !== "string") return null;
 
-    if (typeof payload !== "string") {
-        return null;
-    }
-
-    let callback: CallbackPayload;
+    let parsed: {
+        ReturnMessage?: { Status?: string };
+        Data?: {
+            Authority?: string;
+            MerchantId?: string;
+            OrderId?: string;
+            RefId?: number | string;
+            Status?: string;
+        };
+    };
 
     try {
-        callback = JSON.parse(payload);
+        parsed = JSON.parse(payload);
     } catch {
         return null;
     }
 
-    const data = callback.Data;
+    const data = parsed.Data;
 
-    if (!data) {
-        return null;
-    }
-
-    const authority = data.Authority;
-    const merchantId = data.MerchantId;
-
-    const refId = Number(data.RefId);
-
-    if (
-        !authority ||
-        !merchantId ||
-        !Number.isSafeInteger(refId) ||
-        refId <= 0
-    ) {
-        return null;
-    }
+    if (!data?.Authority || !data.MerchantId) return null;
 
     return {
-        authority,
-        refId,
-        merchantId,
+        authority: data.Authority,
+        merchantId: data.MerchantId,
         orderId: data.OrderId,
-        status:
-            callback.ReturnMessage?.Status ??
-            data.Status,
+        refId: toRefId(data.RefId),
+        status: parsed.ReturnMessage?.Status ?? data.Status,
     };
 }
 
-async function handleCallback(
-    request: NextRequest,
-    callback: CallbackInfo | null
-) {
-    if (!callback) {
-        return resultRedirect(request, "failed");
-    }
-
-    const {
-        authority,
-        refId,
-        merchantId,
-        orderId,
-        status,
-    } = callback;
-
-    // 1. بررسی MerchantId
-    if (merchantId !== MERCHANT_ID) {
-        return resultRedirect(request, "failed");
-    }
-
-    // 2. پیدا کردن پرداخت
-    const payment = await prisma.payment.findUnique({
-        where: {
-            authority,
-        },
-        include: {
-            order: true,
-        },
+async function markUnknown(paymentId: string, message: string) {
+    await prisma.payment.updateMany({
+        where: { id: paymentId, status: { in: ["PENDING", "UNKNOWN"] } },
+        data: { status: "UNKNOWN", gatewayMessage: message.slice(0, 2000) },
     });
+}
 
-    if (!payment) {
-        return resultRedirect(request, "failed");
+async function handleCallback(callback: CallbackInfo | null) {
+    if (!callback) return resultRedirect("failed");
+
+    const { authority, merchantId, orderId, refId, status } = callback;
+
+    if (merchantId.toLowerCase() !== getMerchantId().toLowerCase()) {
+        return resultRedirect("failed");
     }
 
-    // 3. بررسی ارتباط سفارش و Callback
-    if (
-        orderId &&
-        payment.order.id !== orderId
-    ) {
-        return resultRedirect(request, "failed");
+    const payment = await prisma.payment.findUnique({ where: { authority } });
+
+    if (!payment) return resultRedirect("failed");
+
+    if (orderId && orderId !== payment.orderId) {
+        return resultRedirect("failed");
     }
 
-    // 4. جلوگیری از پردازش مجدد Callback
+    // callback تکراری (رفرش صفحه)
     if (payment.status === "PAID") {
-        return resultRedirect(
-            request,
-            "success",
-            payment.orderId
-        );
+        return resultRedirect("success", payment.orderId);
     }
 
-    // 5. بررسی انصراف کاربر
+    // انصراف کاربر / اتمام زمان ۱۰ دقیقه‌ای
     if (status === "108") {
-        await prisma.$transaction([
-            prisma.payment.update({
-                where: { id: payment.id },
+        await prisma.$transaction(async (tx) => {
+            const updated = await tx.payment.updateMany({
+                where: { id: payment.id, status: "PENDING" },
                 data: {
                     status: "FAILED",
                     gatewayCode: 108,
-                    gatewayMessage: "Payment cancelled",
-                },
-            }),
-
-            prisma.order.update({
-                where: { id: payment.orderId },
-                data: {
-                    status: "CANCELLED",
-                },
-            }),
-        ]);
-
-        return resultRedirect(
-            request,
-            "cancelled",
-            payment.orderId
-        );
-    }
-
-    // 6. بررسی مبلغ و وضعیت تراکنش
-    if (payment.status === "FAILED") {
-        return resultRedirect(
-            request,
-            "failed",
-            payment.orderId
-        );
-    }
-
-    if (
-        payment.status === "UNKNOWN" ||
-        payment.status === "PENDING"
-    ) {
-        // 7. درخواست Verify از درگاه
-        const verification = await verifyMehraPayment({
-            authority,
-            refId,
-        });
-
-        // 8. بررسی پاسخ درگاه
-        const amountMismatch =
-            verification.amount != null && verification.amount !== payment.amount
-        const refMismatch =
-            verification.refId != null && verification.refId !== refId
-
-        if (!verification.success || amountMismatch || refMismatch) {
-            await prisma.payment.update({
-                where: { id: payment.id },
-                data: {
-                    status: "UNKNOWN",
-                    refId: BigInt(refId), // برای استعلام مجدد از پنل
-                    gatewayMessage: JSON.stringify(verification.raw).slice(0, 2000),
-                },
-            })
-            return resultRedirect(request, "pending", payment.orderId)
-        }
-
-        // 9. ثبت نهایی پرداخت
-        await prisma.$transaction(async (tx) => {
-            const currentPayment =
-                await tx.payment.findUnique({
-                    where: { id: payment.id },
-                });
-
-            if (currentPayment?.status === "PAID") {
-                return;
-            }
-
-            await tx.payment.update({
-                where: { id: payment.id },
-                data: {
-                    status: "PAID",
-                    refId: BigInt(refId),
-                    cardPan: verification.cardPan,
-                    gatewayCode: 100,
-                    gatewayMessage: "Verified",
-                    paidAt: new Date(),
+                    gatewayMessage: "Cancelled by user",
                 },
             });
 
+            if (updated.count === 1) {
+                await tx.order.updateMany({
+                    where: { id: payment.orderId, status: "PENDING" },
+                    data: { status: "CANCELLED" },
+                });
+            }
+        });
+
+        return resultRedirect("cancelled", payment.orderId);
+    }
+
+    if (payment.status === "FAILED") {
+        return resultRedirect("failed", payment.orderId);
+    }
+
+    // وضعیت ناشناخته از طرف درگاه
+    if ((status && status !== "0") || refId <= 0) {
+        console.error("Unexpected Mehra callback:", callback);
+        return resultRedirect("pending", payment.orderId);
+    }
+
+    // RefId را قبل از Verify ذخیره می‌کنیم تا اگر Verify نامعلوم ماند، قابل پیگیری باشد
+    if (payment.refId !== null && payment.refId !== BigInt(refId)) {
+        return resultRedirect("failed", payment.orderId);
+    }
+
+    try {
+        await prisma.payment.update({
+            where: { id: payment.id },
+            data: { refId: BigInt(refId) },
+        });
+    } catch {
+        // RefId تکراری (متعلق به پرداخت دیگر)
+        return resultRedirect("failed", payment.orderId);
+    }
+
+    let verification;
+
+    try {
+        verification = await verifyMehraPayment({ authority, refId });
+    } catch (error) {
+        console.error("Mehra verify error:", error);
+        await markUnknown(payment.id, "Verify request failed");
+        return resultRedirect("pending", payment.orderId);
+    }
+
+    if (!verification.success) {
+        await markUnknown(
+            payment.id,
+            JSON.stringify(verification.raw ?? verification.message ?? "")
+        );
+        return resultRedirect("pending", payment.orderId);
+    }
+
+    // ثبت نهایی (اتمیک؛ در برابر callback همزمان امن است)
+    await prisma.$transaction(async (tx) => {
+        const paidAt = new Date();
+
+        const updated = await tx.payment.updateMany({
+            where: { id: payment.id, status: { in: ["PENDING", "UNKNOWN"] } },
+            data: {
+                status: "PAID",
+                gatewayCode: 100,
+                gatewayMessage: "Verified",
+                paidAt,
+            },
+        });
+
+        if (updated.count === 1) {
             await tx.order.update({
                 where: { id: payment.orderId },
-                data: {
-                    status: "PAID",
-                    paidAt: new Date(),
-                },
+                data: { status: "PAID", paidAt },
             });
-        });
-    }
+        }
+    });
 
-    return resultRedirect(
-        request,
-        "success",
-        payment.orderId
-    );
+    return resultRedirect("success", payment.orderId);
 }
 
-// Callback GET
 export async function GET(request: NextRequest) {
     try {
-        const callback = getCallbackFromQuery(request);
-
-        return await handleCallback(request, callback);
+        return await handleCallback(parseGet(request));
     } catch (error) {
         console.error("Mehra GET callback:", error);
-
-        return resultRedirect(request, "pending");
+        return resultRedirect("pending");
     }
 }
 
-// Callback POST
 export async function POST(request: NextRequest) {
     try {
-        const callback = await getCallbackFromPost(request);
-
-        return await handleCallback(request, callback);
+        return await handleCallback(await parsePost(request));
     } catch (error) {
         console.error("Mehra POST callback:", error);
-
-        return resultRedirect(request, "pending");
+        return resultRedirect("pending");
     }
 }

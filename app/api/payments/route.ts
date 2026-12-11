@@ -2,22 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
-
-import {
-    createMehraPayment,
-    getMehraPaymentUrl,
-} from "@/lib/payment/mehra";
-
-interface RequestBody {
-    items: {
-        bookId: string;
-        quantity: number;
-    }[];
-}
+import { hasPurchasedBook } from "@/data/order";
+import { createPaymentSchema } from "@/schemas/payment";
+import { getFinalPrice, tomanToRial } from "@/lib/payment/pricing";
+import { createMehraPayment, getMehraPaymentUrl } from "@/lib/payment/mehra";
 
 export async function POST(request: NextRequest) {
     try {
-        // 1. بررسی کاربر
         const user = await getCurrentUser();
 
         if (!user) {
@@ -27,182 +18,122 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        // 2. دریافت اطلاعات سفارش
-        const body = await request.json() as RequestBody;
+        const validation = createPaymentSchema.safeParse(
+            await request.json().catch(() => null)
+        );
 
-        if (
-            !Array.isArray(body.items) ||
-            body.items.length === 0 ||
-            body.items.length > 100
-        ) {
+        if (!validation.success) {
             return NextResponse.json(
-                { message: "اقلام سفارش نامعتبر هستند." },
+                { message: "اطلاعات ارسال‌شده معتبر نیست." },
                 { status: 400 }
             );
         }
 
-        // 3. اعتبارسنجی تعداد و شناسه کتاب‌ها
-        const quantities = new Map<string, number>();
+        const { bookId } = validation.data;
 
-        for (const item of body.items) {
-            if (
-                typeof item.bookId !== "string" ||
-                !Number.isInteger(item.quantity) ||
-                item.quantity < 1 ||
-                item.quantity > 200
-            ) {
-                return NextResponse.json(
-                    { message: "اطلاعات کتاب نامعتبر است." },
-                    { status: 400 }
-                );
-            }
+        const book = await prisma.book.findUnique({ where: { id: bookId } });
 
-            quantities.set(
-                item.bookId,
-                (quantities.get(item.bookId) ?? 0) + item.quantity
-            );
-        }
-
-        // 4. دریافت اطلاعات کتاب‌ها از دیتابیس
-        const books = await prisma.book.findMany({
-            where: {
-                id: {
-                    in: [...quantities.keys()],
-                },
-            },
-        });
-
-        if (books.length !== quantities.size) {
+        if (!book) {
             return NextResponse.json(
-                { message: "برخی از کتاب‌ها پیدا نشدند." },
+                { message: "کتاب پیدا نشد." },
                 { status: 404 }
             );
         }
 
-        // 5. محاسبه قیمت واقعی در سمت سرور
-        const orderItems = books.map((book) => {
-            const quantity = quantities.get(book.id)!;
-
-            const discount = Math.min(
-                Math.max(book.discount, 0),
-                100
+        if (await hasPurchasedBook(user.id, book.id)) {
+            return NextResponse.json(
+                { message: "این کتاب را قبلاً خریده‌اید." },
+                { status: 409 }
             );
+        }
 
-            const unitPrice = Math.round(
-                book.price * (100 - discount) / 100
-            );
+        // قیمت فقط از دیتابیس محاسبه می‌شود (تومان)، به درگاه به ریال می‌رود
+        const unitPrice = getFinalPrice(book);
+        const amountRial = tomanToRial(unitPrice);
 
-            return {
-                bookId: book.id,
-                title: book.title,
-                unitPrice,
-                quantity,
-            };
-        });
-
-        const amount = orderItems.reduce(
-            (total, item) =>
-                total + item.unitPrice * item.quantity,
-            0
-        );
-
-        if (
-            !Number.isSafeInteger(amount) ||
-            amount < 1000 ||
-            amount > 2147483647
-        ) {
+        if (amountRial < 1000 || amountRial > 2147483647) {
             return NextResponse.json(
                 { message: "مبلغ سفارش معتبر نیست." },
                 { status: 400 }
             );
         }
 
-        // 6. ایجاد سفارش و پرداخت در دیتابیس
-        const order = await prisma.order.create({
-            data: {
-                userId: user.id,
-                amount,
-
-                items: {
-                    create: orderItems,
-                },
-
-                payments: {
-                    create: {
-                        amount,
-                        description: "خرید کتاب",
-                    },
-                },
-            },
-
-            include: {
-                payments: true,
-            },
-        });
-
-        const payment = order.payments[0];
-
-        if (!payment) {
-            throw new Error("Payment creation failed");
-        }
-
-        // 7. ارسال درخواست پرداخت به مهرا
         const appUrl = process.env.APP_URL?.replace(/\/$/, "");
 
         if (!appUrl) {
             throw new Error("APP_URL is not configured");
         }
 
+        const order = await prisma.order.create({
+            data: {
+                userId: user.id,
+                amount: unitPrice,
+                items: {
+                    create: {
+                        bookId: book.id,
+                        title: book.title,
+                        unitPrice,
+                        quantity: 1,
+                    },
+                },
+                payments: {
+                    create: {
+                        amount: amountRial,
+                        description: `خرید کتاب ${book.title}`,
+                    },
+                },
+            },
+            include: { payments: true },
+        });
+
+        const payment = order.payments[0];
+
         let gateway;
 
         try {
             gateway = await createMehraPayment({
-                amount,
-                description: `خرید سفارش ${order.id}`,
+                amount: amountRial,
+                description: `خرید کتاب ${book.title}`,
                 orderId: order.id,
-                callbackUrl: `${appUrl}/api/payment/callback`,
+                callbackUrl: `${appUrl}/api/payments/callback`,
+                mobile: user.mobile,
             });
         } catch (error) {
-            // نتیجه درخواست ممکن است مبهم باشد.
-            // تا بررسی وضعیت درگاه، سفارش را لغو نمی‌کنیم.
-            await prisma.payment.update({
-                where: { id: payment.id },
-                data: {
-                    status: "UNKNOWN",
-                    gatewayMessage:
-                        error instanceof Error
-                            ? error.message
-                            : "Gateway request failed",
-                },
-            });
+            // بدون Authority امکان پرداخت وجود ندارد، پس سفارش را ببند
+            console.error("Mehra request error:", error);
+
+            await prisma.$transaction([
+                prisma.payment.update({
+                    where: { id: payment.id },
+                    data: {
+                        status: "FAILED",
+                        gatewayMessage:
+                            error instanceof Error
+                                ? error.message.slice(0, 2000)
+                                : "Gateway request failed",
+                    },
+                }),
+                prisma.order.update({
+                    where: { id: order.id },
+                    data: { status: "CANCELLED" },
+                }),
+            ]);
 
             return NextResponse.json(
-                {
-                    message: "وضعیت درخواست پرداخت مشخص نیست.",
-                    orderId: order.id,
-                },
+                { message: "اتصال به درگاه پرداخت ناموفق بود. دوباره تلاش کنید." },
                 { status: 502 }
             );
         }
 
-        // 8. ذخیره Authority
         await prisma.payment.update({
-            where: {
-                id: payment.id,
-            },
-            data: {
-                authority: gateway.authority,
-            },
+            where: { id: payment.id },
+            data: { authority: gateway.authority },
         });
 
-        // 9. ارسال لینک پرداخت به فرانت‌اند
         return NextResponse.json({
             success: true,
-            paymentUrl: getMehraPaymentUrl(
-                gateway.authority
-            ),
+            paymentUrl: getMehraPaymentUrl(gateway.authority),
         });
-
     } catch (error) {
         console.error("Payment creation error:", error);
 

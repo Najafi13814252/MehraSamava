@@ -237,6 +237,8 @@ model Payment {
 
   cardPan String?
 
+  provider PaymentProvider @default(MEHRA)
+
   gatewayMessage String?
   gatewayCode    Int?
 
@@ -272,4 +274,9 @@ enum ReviewStatus {
   PENDING
   APPROVED
   REJECTED
+}
+
+enum PaymentProvider {
+  MEHRA
+  ONLINE
 }
