@@ -93,7 +93,7 @@ export default function BannerForm() {
                         src={image.url}
                         alt="پیش‌نمایش بنر"
                         width={600}
-                        height={200}
+                        height={450}
                         className="w-full h-auto object-cover"
                     />
                 ) : (
