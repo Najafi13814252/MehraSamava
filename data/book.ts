@@ -1,6 +1,7 @@
 import 'server-only'
 
 import { prisma } from '@/lib/prisma'
+import { cacheLife, cacheTag } from 'next/cache'
 
 export async function getBooks() {
     "use cache"
@@ -40,4 +41,15 @@ export async function getAudiobook(bookId: string) {
     })
 
     return audioBook
+}
+export async function getBookChapters(bookId: string) {
+    "use cache"
+    cacheLife("hours")
+    cacheTag(`chapters:${bookId}`)
+
+    return prisma.chapter.findMany({
+        where: { bookId },
+        orderBy: { position: "asc" },
+        select: { id: true, title: true, duration: true },
+    })
 }

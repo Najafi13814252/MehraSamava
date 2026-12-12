@@ -1,6 +1,6 @@
 "use server"
 
-import { revalidatePath } from "next/cache"
+import { revalidatePath, updateTag } from "next/cache"
 import { UTApi } from "uploadthing/server"
 import { prisma } from "@/lib/prisma"
 import { requireAdmin } from "@/lib/auth/admin"
@@ -60,6 +60,7 @@ export async function saveBook(input: unknown, bookId?: string) {
 
     revalidatePath("/admin-panel/books")
     revalidatePath("/library")
+    if (bookId) updateTag(`chapters:${bookId}`)
     return { ok: true as const }
 }
 
