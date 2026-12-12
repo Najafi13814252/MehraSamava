@@ -18,7 +18,7 @@ export default async function BannersPage() {
             <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {banners.map((b) => (
                     <div key={b.id} className="bg-white border border-gray-middle rounded-lg overflow-hidden">
-                        <div className="relative aspect-3/1">
+                        <div className="relative aspect-[4/3]">
                             <Image src={b.imageUrl} alt={b.title} fill className="object-cover" />
                         </div>
                         <div className="p-3 flex items-center justify-between">
