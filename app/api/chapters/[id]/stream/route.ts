@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
-import { UTApi } from "uploadthing/server"
-import { prisma } from "../../../../../lib/prisma"
-import { getCurrentUser } from "../../../../../lib/auth/session"
+import { prisma } from "@/lib/prisma"
+import { getCurrentUser } from "@/lib/auth/session"
+import { fileResponse } from "@/lib/file-response"
+import { resolveKey } from "@/lib/storage"
 
-const utapi = new UTApi()
-
-export async function GET(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
     const { id } = await params
 
     const user = await getCurrentUser()
@@ -17,15 +16,14 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ id:
     const owned =
         user.role === "ADMIN" ||
         (await prisma.orderItem.findFirst({
-            where: {
-                bookId: chapter.bookId,
-                order: { userId: user.id, status: "PAID" },
-            },
+            where: { bookId: chapter.bookId, order: { userId: user.id, status: "PAID" } },
             select: { id: true },
         }))
 
     if (!owned) return NextResponse.json({ message: "این کتاب را خریداری نکرده‌اید." }, { status: 403 })
 
-    const { ufsUrl } = await utapi.generateSignedURL(chapter.audioKey, { expiresIn: 60 * 60 })
-    return NextResponse.redirect(ufsUrl)
+    const fullPath = resolveKey(chapter.audioKey)
+    if (!fullPath) return NextResponse.json({ message: "فایل صوتی یافت نشد." }, { status: 404 })
+
+    return fileResponse(request, fullPath, "private, max-age=3600")
 }

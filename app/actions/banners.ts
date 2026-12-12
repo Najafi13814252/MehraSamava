@@ -1,18 +1,15 @@
-// app/(dashboard)/dashboard/banners/actions.ts
 "use server"
 
 import { z } from "zod"
-import { UTApi } from "uploadthing/server"
 import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/prisma"
 import { requireAdmin } from "@/lib/auth/admin"
-
-const utapi = new UTApi()
+import { deleteUploads } from "@/lib/storage"
 
 const bannerSchema = z.object({
     title: z.string().trim().min(2, "عنوان را وارد کنید").max(100),
-    imageUrl: z.url("تصویر آپلود نشده است"),
-    imageKey: z.string().min(1),
+    imageUrl: z.string().startsWith("/api/files/images/", "تصویر آپلود نشده است"),
+    imageKey: z.string().regex(/^images\/[\w-]+\.\w+$/, "تصویر آپلود نشده است"),
     link: z.string().trim().optional().or(z.literal("")),
 })
 
@@ -37,19 +34,19 @@ export async function createBanner(input: unknown) {
         },
     })
 
-    revalidatePath("/dashboard/banners")
+    revalidatePath("/admin-panel/banners")
     return { ok: true as const }
 }
 
 export async function toggleBanner(id: string, isActive: boolean) {
     await requireAdmin()
     await prisma.banner.update({ where: { id }, data: { isActive } })
-    revalidatePath("/dashboard/banners")
+    revalidatePath("/admin-panel/banners")
 }
 
 export async function deleteBanner(id: string) {
     await requireAdmin()
     const banner = await prisma.banner.delete({ where: { id } })
-    await utapi.deleteFiles(banner.imageKey) 
-    revalidatePath("/dashboard/banners")
+    await deleteUploads([banner.imageKey])
+    revalidatePath("/admin-panel/banners")
 }

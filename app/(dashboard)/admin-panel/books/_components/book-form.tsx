@@ -6,7 +6,7 @@ import Image from "next/image"
 import { HugeiconsIcon } from "@hugeicons/react"
 import { Image01Icon, Mic01Icon } from "@hugeicons/core-free-icons"
 import { Button } from "@/components/ui/button"
-import { useUploadThing } from "@/lib/uploadthing"
+import { uploadFile, type UploadedFile } from "@/lib/upload-client"
 import { getAudioDuration, formatDuration } from "@/lib/audio"
 import type { BookInput } from "@/schemas/book"
 import { saveBook } from "@/app/actions/books"
@@ -34,40 +34,52 @@ export default function BookForm({
     const [form, setForm] = useState<BookInput>(initial)
     const [error, setError] = useState("")
     const [pending, start] = useTransition()
+    const [coverUploading, setCoverUploading] = useState(false)
+    const [audioUploading, setAudioUploading] = useState(false)
 
     const set = <K extends keyof BookInput>(key: K, value: BookInput[K]) =>
         setForm((f) => ({ ...f, [key]: value }))
 
-    const cover = useUploadThing("bookCover", {
-        onClientUploadComplete: (res) => {
-            const f = res[0].serverData
+    async function uploadCover(file: File) {
+        setError("")
+        setCoverUploading(true)
+        try {
+            const f = await uploadFile(file, "images")
             setForm((s) => ({ ...s, imageUrl: f.url, imageKey: f.key }))
-        },
-        onUploadError: (e) => setError(e.message),
-    })
-
-    const audio = useUploadThing("chapterAudio", {
-        onUploadError: (e) => setError(e.message),
-    })
+        } catch (e) {
+            setError(e instanceof Error ? e.message : "خطا در آپلود")
+        } finally {
+            setCoverUploading(false)
+        }
+    }
 
     async function addChapters(files: File[]) {
         setError("")
-        const durations = await Promise.all(files.map(getAudioDuration))
-        const res = await audio.startUpload(files)
-        if (!res) return
+        setAudioUploading(true)
+        try {
+            const durations = await Promise.all(files.map(getAudioDuration))
 
-        setForm((s) => ({
-            ...s,
-            chapters: [
-                ...s.chapters,
-                ...res.map((r, i) => ({
-                    title: r.name.replace(/\.[^.]+$/, ""),
-                    audioKey: r.serverData.key,
-                    audioName: r.name,
-                    duration: durations[i] ?? 0,
-                })),
-            ],
-        }))
+            // ترتیبی آپلود می‌شود تا ترتیب فصل‌ها حفظ شود
+            const uploaded: UploadedFile[] = []
+            for (const file of files) uploaded.push(await uploadFile(file, "audio"))
+
+            setForm((s) => ({
+                ...s,
+                chapters: [
+                    ...s.chapters,
+                    ...uploaded.map((f, i) => ({
+                        title: f.name.replace(/\.[^.]+$/, ""),
+                        audioKey: f.key,
+                        audioName: f.name,
+                        duration: durations[i] ?? 0,
+                    })),
+                ],
+            }))
+        } catch (e) {
+            setError(e instanceof Error ? e.message : "خطا در آپلود")
+        } finally {
+            setAudioUploading(false)
+        }
     }
 
     function updateChapter(index: number, title: string) {
@@ -96,12 +108,13 @@ export default function BookForm({
         start(async () => {
             const result = await saveBook(form, bookId)
             if (!result.ok) return setError(result.message)
-            router.push("/dashboard/books")
+            router.push("/admin-panel/books")
             router.refresh()
         })
     }
 
     const totalSec = form.chapters.reduce((s, c) => s + c.duration, 0)
+    const busy = pending || coverUploading || audioUploading
 
     return (
         <div className="space-y-6 max-w-4xl">
@@ -117,18 +130,19 @@ export default function BookForm({
                             <div className="flex flex-col items-center gap-y-1 text-primary">
                                 <HugeiconsIcon icon={Image01Icon} className="size-6" />
                                 <span className="text-xs font-bold">
-                                    {cover.isUploading ? "در حال آپلود..." : "جلد کتاب"}
+                                    {coverUploading ? "در حال آپلود..." : "جلد کتاب"}
                                 </span>
                             </div>
                         )}
                         <input
                             type="file"
-                            accept="image/*"
+                            accept="image/jpeg,image/png,image/webp"
                             className="hidden"
-                            disabled={cover.isUploading}
+                            disabled={coverUploading}
                             onChange={(e) => {
                                 const f = e.target.files?.[0]
-                                if (f) cover.startUpload([f])
+                                e.target.value = ""
+                                if (f) uploadCover(f)
                             }}
                         />
                     </label>
@@ -231,14 +245,14 @@ export default function BookForm({
                 <label className="flex items-center justify-center gap-x-2 border-2 border-dashed border-primary rounded-lg py-3 cursor-pointer hover:bg-gray-light duration-150 text-primary">
                     <HugeiconsIcon icon={Mic01Icon} className="size-5" />
                     <span className="text-sm font-bold">
-                        {audio.isUploading ? "در حال آپلود فایل‌ها..." : "افزودن فایل صوتی فصل‌ها (چندتایی)"}
+                        {audioUploading ? "در حال آپلود فایل‌ها..." : "افزودن فایل صوتی فصل‌ها (چندتایی)"}
                     </span>
                     <input
                         type="file"
                         multiple
-                        accept="audio/*"
+                        accept="audio/mpeg,audio/mp4,audio/x-m4a,audio/wav"
                         className="hidden"
-                        disabled={audio.isUploading}
+                        disabled={audioUploading}
                         onChange={(e) => {
                             const files = Array.from(e.target.files ?? [])
                             e.target.value = ""
@@ -251,10 +265,12 @@ export default function BookForm({
             {error && <p role="alert" className="text-sm text-red-500">{error}</p>}
 
             <div className="flex gap-2">
-                <Button size="lg" onClick={submit} disabled={pending || cover.isUploading || audio.isUploading}>
+                <Button size="lg" onClick={submit} disabled={busy}>
                     {pending ? "در حال ذخیره..." : "ذخیره"}
                 </Button>
-                <Button variant="user" onClick={() => router.back()} type="button">انصراف</Button>
+                <Button variant="user" onClick={() => router.back()} type="button" disabled={busy}>
+                    انصراف
+                </Button>
             </div>
         </div>
     )
