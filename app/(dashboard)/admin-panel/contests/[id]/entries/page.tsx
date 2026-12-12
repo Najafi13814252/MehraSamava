@@ -44,6 +44,17 @@ export default async function EntriesPage({ params }: { params: Promise<{ id: st
                     },
                     { header: "برنده", cell: (e) => (e.winner ? <Badge tone="success">برنده</Badge> : "") },
                     { header: "", cell: (e) => (e.voiceUrl ? <ReviewButtons entryId={e.id} /> : null) },
+                    {
+                        header: "روش شرکت",
+                        cell: (e) =>
+                            e.voiceUrl ? (
+                                <Badge tone="warning">ارسال صوت</Badge>
+                            ) : e.quizAt ? (
+                                <Badge tone="success">پاسخ به سؤالات</Badge>
+                            ) : (
+                                "—"
+                            ),
+                    },
                 ]}
             />
         </>

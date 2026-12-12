@@ -50,6 +50,7 @@ export async function createSession(userId: string) {
 }
 
 export async function getCurrentUser() {
+    "use cache: private"
     const cookieStore = await cookies();
 
     const token = cookieStore.get(SESSION_COOKIE)?.value;

@@ -105,12 +105,6 @@ export default function SendVoice({
                 </div>
             )}
 
-            <p className="text-xs text-muted-foreground">
-                فرمت‌های مجاز: MP3، WAV و M4A
-                <br />
-                حداکثر حجم فایل: ۲۰ مگابایت
-            </p>
-
             {error && (
                 <p role="alert" className="text-sm text-red-500">
                     {error}
@@ -123,16 +117,17 @@ export default function SendVoice({
                 </p>
             )}
 
-            <Button
-                className="w-full"
-                type="button"
-                onClick={submit}
-                disabled={!file || uploading}
-            >
-                {uploading
-                    ? "در حال ارسال..."
-                    : "ارسال فایل صوتی"}
-            </Button>
+            <div className="absolute bottom-4 right-0 w-full px-4">
+                <Button
+                    className="w-full"
+                    onClick={submit}
+                    disabled={!file || uploading}
+                >
+                    {uploading
+                        ? "در حال ارسال..."
+                        : "ارسال فایل صوتی"}
+                </Button>
+            </div>
         </div>
     )
 }

@@ -82,6 +82,16 @@ export async function POST(
         },
     })
 
+    if (existing?.quizAt) {
+        return NextResponse.json(
+            {
+                message:
+                    "شما قبلاً با پاسخ به سؤالات در این مسابقه شرکت کرده‌اید و امکان ارسال صوت ندارید.",
+            },
+            { status: 409 }
+        )
+    }
+
     if (existing?.winner) {
         return NextResponse.json(
             {
@@ -113,35 +123,71 @@ export async function POST(
     }
 
     try {
-        await prisma.contestEntry.upsert({
-            where: {
-                contestId_userId: {
-                    contestId,
-                    userId: user.id,
-                },
-            },
+        await prisma.$transaction(
+            async (tx) => {
+                const current = await tx.contestEntry.findUnique({
+                    where: {
+                        contestId_userId: {
+                            contestId,
+                            userId: user.id,
+                        },
+                    },
+                    include: {
+                        winner: true,
+                    },
+                })
 
-            create: {
-                contestId,
-                userId: user.id,
-                voiceUrl: uploaded.url,
-                voiceKey: uploaded.key,
-                voiceStatus: "PENDING",
-            },
+                if (current?.quizAt) {
+                    throw new Error(
+                        "شما قبلاً در آزمون این مسابقه شرکت کرده‌اید."
+                    )
+                }
 
-            update: {
-                voiceUrl: uploaded.url,
-                voiceKey: uploaded.key,
-                voiceStatus: "PENDING",
+                if (current?.winner) {
+                    throw new Error(
+                        "پس از برنده شدن امکان تغییر فایل صوتی وجود ندارد."
+                    )
+                }
+
+                if (current) {
+                    await tx.contestEntry.update({
+                        where: { id: current.id },
+                        data: {
+                            voiceUrl: uploaded.url,
+                            voiceKey: uploaded.key,
+                            voiceStatus: "PENDING",
+                        },
+                    })
+                } else {
+                    await tx.contestEntry.create({
+                        data: {
+                            contestId,
+                            userId: user.id,
+                            voiceUrl: uploaded.url,
+                            voiceKey: uploaded.key,
+                            voiceStatus: "PENDING",
+                        },
+                    })
+                }
             },
-        })
+            {
+                isolationLevel: "Serializable",
+            }
+        )
     } catch (error) {
         await deleteUploads([uploaded.key])
+
+        if (error instanceof Error && error.message.includes("قبلاً")) {
+            return NextResponse.json(
+                { message: error.message },
+                { status: 409 }
+            )
+        }
 
         console.error("Contest entry save error:", error)
 
         return NextResponse.json(
-            { message: "ثبت فایل صوتی در سیستم انجام نشد." },
+            { message: "ثبت فایل صوتی انجام نشد." },
             { status: 500 }
         )
     }

@@ -14,6 +14,7 @@ export function AudioPlayer({
 }: AudioPlayerProps) {
     return (
         <MediaPlayer
+            logLevel="silent"
             src={audioUrl}
             viewType="audio"
             streamType="on-demand"

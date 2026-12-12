@@ -11,7 +11,7 @@ function Navbar() {
                 <Image src="/mehra-logo.svg" width={54} height={54} alt="logo" />
             </Link>
 
-            <Suspense>
+            <Suspense fallback={<NavbarSkleton />}>
                 <AuthHandler />
             </Suspense>
         </nav>
@@ -19,8 +19,6 @@ function Navbar() {
 }
 
 export default Navbar
-
-
 
 async function AuthHandler() {
     const user = await getCurrentUser()
@@ -48,5 +46,11 @@ async function AuthHandler() {
                 </Link>
             )}
         </>
+    )
+}
+
+function NavbarSkleton() {
+    return(
+        <div className="w-32 h-10 rounded-lg animate-pulse bg-gray-middle" />
     )
 }

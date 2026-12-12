@@ -5,15 +5,24 @@ import Image from "next/image"
 import Link from "next/link"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { getFinalPrice } from "@/lib/payment/pricing"
+import { getCurrentUser } from "@/lib/auth/session"
+import { notFound } from "next/navigation"
+import { hasPurchasedBook } from "@/data/order"
 
 async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) {
     const { bookId } = await params
-    const book = await getBookById(bookId)
 
-    const price = book?.price ?? 0;
-    const discount = book?.discount ?? 0;
+    const [book, user] = await Promise.all([
+        getBookById(bookId),
+        getCurrentUser(),
+    ])
+    if (!book) notFound()
 
+    const isPurchased = user ? await hasPurchasedBook(user.id, book.id) : false
+
+    const { price, discount } = book
     const finalPrice = getFinalPrice({ price, discount })
+
     return (
         <section className="relative space-y-6 pb-60 px-4">
             {/* Breadcrumb */}
@@ -72,37 +81,47 @@ async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) 
                 </Link>
 
                 {/* Contest */}
-                <div className="bg-primary/10 rounded-lg p-3 space-y-4">
-                    <div className="flex items-center gap-x-2">
-                        <div className="w-fit rounded-full p-1.5 bg-linear-to-b from-[#F9D5D9] to-[#FFF0F1]">
-                            <HugeiconsIcon icon={Gift} className="size-6 text-primary-hover" />
+                {isPurchased && (
+                    <div className="bg-primary/10 rounded-lg p-3 space-y-4">
+                        <div className="flex items-center gap-x-2">
+                            <div className="w-fit rounded-full p-1.5 bg-linear-to-b from-[#F9D5D9] to-[#FFF0F1]">
+                                <HugeiconsIcon icon={Gift} className="size-6 text-primary-hover" />
+                            </div>
+                            <span className="font-bold">مسابقه کتاب صوتی!</span>
                         </div>
-                        <span className="font-bold">مسابقه کتاب صوتی!</span>
+                        <p className="text-sm text-foreground-2">
+                            اگه از تجریش تا دروازه دولت کتاب گوش بدی… هر رفت‌وآمد فرصت شنیدن بخشی از کتابه. بعد از شنیدن، برداشتت رو بفرست یا به ۲۰ سؤال چهارگزینه‌ای جواب بده.
+                        </p>
+                        <Button>
+                            <Link href="/contest">
+                                شرکت در مسابقه
+                            </Link>
+                        </Button>
                     </div>
-                    <p className="text-sm text-foreground-2">اگه از تجریش تا دروازه دولت کتاب گوش بدی… هر رفت‌وآمد فرصت شنیدن بخشی از کتابه. بعد از شنیدن، برداشتت رو بفرست یا به ۲۰ سؤال چهارگزینه‌ای جواب بده.</p>
-                    <Button>شرکت در مسابقه</Button>
-                </div>
+                )}
             </div>
 
             {/* Price */}
-            <div className="absolute bottom-0 right-0 flex items-center justify-between w-full px-4 py-2 border-t border-t-gray-middle">
-                {discount > 0 ? (
-                    <div>
-                        <div className="flex items-center gap-x-2">
-                            <p className="line-through text-foreground-2 text-sm">{(book?.price)?.toLocaleString('fa-ir')}</p>
-                            <span className="bg-primary text-white rounded-lg px-1.5 py-1 text-xs">% {book?.discount}</span>
+            {!isPurchased && (
+                <div className="absolute bottom-0 right-0 flex items-center justify-between w-full px-4 py-2 border-t border-t-gray-middle">
+                    {discount > 0 ? (
+                        <div>
+                            <div className="flex items-center gap-x-2">
+                                <p className="line-through text-foreground-2 text-sm">{(book?.price)?.toLocaleString('fa-ir')}</p>
+                                <span className="bg-primary text-white rounded-lg px-1.5 py-1 text-xs">% {book?.discount}</span>
+                            </div>
+
+                            <p className="font-bold">{finalPrice.toLocaleString('fa-ir')} تومان</p>
                         </div>
+                    ) : (
+                        <p className="font-bold">{price.toLocaleString('fa-ir')} تومان</p>
+                    )}
 
-                        <p className="font-bold">{finalPrice.toLocaleString('fa-ir')} تومان</p>
-                    </div>
-                ) : (
-                    <p className="font-bold">{price.toLocaleString('fa-ir')} تومان</p>
-                )}
-
-                <Link href={`/checkout/${bookId}`} className={buttonVariants({ size: "lg" })}>
-                    خرید
-                </Link>
-            </div>
+                    <Link href={`/checkout/${bookId}`} className={buttonVariants({ size: "lg" })}>
+                        خرید
+                    </Link>
+                </div>
+            )}
         </section>
     )
 }
