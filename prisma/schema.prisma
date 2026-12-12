@@ -19,6 +19,7 @@ model User {
   orders         Order[]
   contestEntries ContestEntry[]
   winners        Winner[]
+  cartItems      CartItem[]
 }
 
 model Otp {
@@ -69,6 +70,7 @@ model Book {
   chapters   Chapter[]
   orderItems OrderItem[]
   contests   Contest[]
+  cartItems  CartItem[]
 }
 
 model Chapter {
@@ -221,6 +223,19 @@ model OrderItem {
 
   @@unique([orderId, bookId])
   @@index([bookId])
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  userId    String
+  bookId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, bookId])
+  @@index([userId])
 }
 
 model Payment {

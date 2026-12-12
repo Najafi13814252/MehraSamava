@@ -28,7 +28,7 @@ export function formatChapterDuration(totalSec: number) {
         : `${two(m)}:${two(s)}`
 }
 
-// مدت کل: ۲ ساعت و ۳۲ دقیقه
+
 // ۳ ساعت و ۲۴ دقیقه
 export function formatTotalDuration(totalSec: number) {
     const totalMinutes = Math.round(totalSec / 60)

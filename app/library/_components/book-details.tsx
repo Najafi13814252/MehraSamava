@@ -8,6 +8,8 @@ import { getFinalPrice } from "@/lib/payment/pricing"
 import { getCurrentUser } from "@/lib/auth/session"
 import { notFound } from "next/navigation"
 import { hasPurchasedBook } from "@/data/order"
+import { isInCart } from "@/data/cart"
+import AddToCartButton from "./add-to-cart-button"
 
 async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) {
     const { bookId } = await params
@@ -19,6 +21,7 @@ async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) 
     if (!book) notFound()
 
     const isPurchased = user ? await hasPurchasedBook(user.id, book.id) : false
+    const inCart = user && !isPurchased ? await isInCart(user.id, book.id) : false
 
     const { price, discount } = book
     const finalPrice = getFinalPrice({ price, discount })
@@ -117,9 +120,13 @@ async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) 
                         <p className="font-bold">{price.toLocaleString('fa-ir')} تومان</p>
                     )}
 
-                    <Link href={`/checkout/${bookId}`} className={buttonVariants({ size: "lg" })}>
-                        خرید
-                    </Link>
+                    {inCart ? (
+                        <Link href="/cart" className={buttonVariants({ variant: "outline", size: "lg" })}>
+                            مشاهده سبد خرید
+                        </Link>
+                    ) : (
+                        <AddToCartButton bookId={bookId} />
+                    )}
                 </div>
             )}
         </section>

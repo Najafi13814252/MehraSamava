@@ -19,7 +19,7 @@ const methods: {
         { id: "online", title: "پرداخت آنلاین", description: "خرید از طریق کارت‌های بانکی", disabled: true },
     ]
 
-function CheckoutForm({ bookId }: { bookId: string }) {
+function CheckoutForm() {
     const [method, setMethod] = useState<Method | null>(null)
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState("")
@@ -34,13 +34,13 @@ function CheckoutForm({ bookId }: { bookId: string }) {
             const response = await fetch("/api/payments", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ bookId, method }),
+                body: JSON.stringify({ method }),
             })
 
-            const result = await response.json()
+            const result = await response.json().catch(() => null)
 
-            if (!response.ok || !result.paymentUrl) {
-                throw new Error(result.message || "خطا در ایجاد پرداخت")
+            if (!response.ok || !result?.paymentUrl) {
+                throw new Error(result?.message || "خطا در ایجاد پرداخت")
             }
 
             // انتقال به صفحه درگاه؛ loading تا تغییر صفحه فعال می‌ماند
@@ -105,8 +105,13 @@ function CheckoutForm({ bookId }: { bookId: string }) {
                 </Button>
 
                 <Link
-                    href={`/library/${bookId}`}
-                    className={cn(buttonVariants({ variant: "outline" }), "flex-1 py-3 text-center")}
+                    href="/cart"
+                    aria-disabled={loading}
+                    className={cn(
+                        buttonVariants({ variant: "outline" }),
+                        "flex-1 py-3 text-center",
+                        loading && "pointer-events-none opacity-50"
+                    )}
                 >
                     لغو
                 </Link>

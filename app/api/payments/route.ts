@@ -2,9 +2,9 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
-import { hasPurchasedBook } from "@/data/order";
+import { getCartItems } from "@/data/cart";
 import { createPaymentSchema } from "@/schemas/payment";
-import { getFinalPrice, tomanToRial } from "@/lib/payment/pricing";
+import { tomanToRial } from "@/lib/payment/pricing";
 import { createMehraPayment, getMehraPaymentUrl } from "@/lib/payment/mehra";
 
 export async function POST(request: NextRequest) {
@@ -29,27 +29,18 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const { bookId } = validation.data;
+        // سبد خرید و قیمت‌ها فقط از دیتابیس خوانده می‌شوند (تومان).
+        // کتاب‌های قبلاً خریداری‌شده در getCartItems حذف شده‌اند.
+        const { items, total } = await getCartItems(user.id);
 
-        const book = await prisma.book.findUnique({ where: { id: bookId } });
-
-        if (!book) {
+        if (items.length === 0) {
             return NextResponse.json(
-                { message: "کتاب پیدا نشد." },
-                { status: 404 }
+                { message: "سبد خرید شما خالی است." },
+                { status: 400 }
             );
         }
 
-        if (await hasPurchasedBook(user.id, book.id)) {
-            return NextResponse.json(
-                { message: "این کتاب را قبلاً خریده‌اید." },
-                { status: 409 }
-            );
-        }
-
-        // قیمت فقط از دیتابیس محاسبه می‌شود (تومان)، به درگاه به ریال می‌رود
-        const unitPrice = getFinalPrice(book);
-        const amountRial = tomanToRial(unitPrice);
+        const amountRial = tomanToRial(total);
 
         if (amountRial < 1000 || amountRial > 2147483647) {
             return NextResponse.json(
@@ -64,22 +55,27 @@ export async function POST(request: NextRequest) {
             throw new Error("APP_URL is not configured");
         }
 
+        const description =
+            items.length === 1
+                ? `خرید کتاب ${items[0].title}`
+                : `خرید ${items.length} کتاب صوتی`;
+
         const order = await prisma.order.create({
             data: {
                 userId: user.id,
-                amount: unitPrice,
+                amount: total,
                 items: {
-                    create: {
-                        bookId: book.id,
-                        title: book.title,
-                        unitPrice,
+                    create: items.map((item) => ({
+                        bookId: item.bookId,
+                        title: item.title,
+                        unitPrice: item.unitPrice, // قیمت لحظه‌ی خرید
                         quantity: 1,
-                    },
+                    })),
                 },
                 payments: {
                     create: {
                         amount: amountRial,
-                        description: `خرید کتاب ${book.title}`,
+                        description,
                     },
                 },
             },
@@ -93,13 +89,14 @@ export async function POST(request: NextRequest) {
         try {
             gateway = await createMehraPayment({
                 amount: amountRial,
-                description: `خرید کتاب ${book.title}`,
+                description,
                 orderId: order.id,
                 callbackUrl: `${appUrl}/api/payments/callback`,
                 mobile: user.mobile,
             });
         } catch (error) {
-            // بدون Authority امکان پرداخت وجود ندارد، پس سفارش را ببند
+            // بدون Authority امکان پرداخت وجود ندارد، پس سفارش را ببند.
+            // سبد خرید دست‌نخورده می‌ماند تا کاربر دوباره تلاش کند.
             console.error("Mehra request error:", error);
 
             await prisma.$transaction([
