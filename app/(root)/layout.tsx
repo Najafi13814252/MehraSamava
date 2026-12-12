@@ -5,7 +5,7 @@ export default function Layout({ children }: LayoutProps<"/">) {
     <>
       <Navbar />
 
-      <main className="py-6 mx-32">
+      <main className="p-4">
         {children}
       </main>
     </>

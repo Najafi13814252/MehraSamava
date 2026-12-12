@@ -8,7 +8,7 @@ export function proxy(request: NextRequest) {
     const isLoggedIn = Boolean(request.cookies.get("auth_session")?.value)
 
     // کاربر واردشده نیازی به صفحه اصلی و لاگین ندارد
-    if (isLoggedIn && (pathname === "/" || pathname === "/login")) {
+    if (isLoggedIn && (pathname === "/" || pathname === "/")) {
         return NextResponse.redirect(new URL("/library", request.url))
     }
 
@@ -18,7 +18,7 @@ export function proxy(request: NextRequest) {
     )
 
     if (isProtected && !isLoggedIn) {
-        return NextResponse.redirect(new URL("/login", request.url))
+        return NextResponse.redirect(new URL("/", request.url))
     }
 
     return NextResponse.next()

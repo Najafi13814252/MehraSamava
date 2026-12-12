@@ -1,107 +1,158 @@
-"use client"
 
-import { useState } from "react"
-import { useRouter } from "next/navigation"
-import { Button } from "@/components/ui/button"
-import Image from "next/image"
+"use client";
 
-type Step = "register" | "verify"
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Image from "next/image";
+import { Button } from "@/components/ui/button";
+
+type Step = "mobile" | "register" | "verify";
 
 function LoginPage() {
-    const router = useRouter()
+    const router = useRouter();
 
-    const [step, setStep] = useState<Step>("register")
-    const [name, setName] = useState("")
-    const [phone, setPhone] = useState("")
-    const [code, setCode] = useState("")
+    const [step, setStep] = useState<Step>("mobile");
 
-    const [loading, setLoading] = useState(false)
-    const [error, setError] = useState("")
+    const [name, setName] = useState("");
+    const [phone, setPhone] = useState("");
+    const [code, setCode] = useState("");
 
-    // Send OTP
-    const handleSendOtp = async (
-        e: React.FormEvent<HTMLFormElement>
-    ) => {
-        e.preventDefault()
+    const [loading, setLoading] = useState(false);
+    const [error, setError] = useState("");
 
-        if (loading) return
+    // ارسال درخواست
+    const sendOtp = async (userName?: string) => {
+        const response = await fetch("/api/send-otp", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+                mobile: phone,
+                ...(userName ? { name: userName } : {}),
+            }),
+        });
 
-        setError("")
+        const result = await response.json();
 
-        const normalizedName = name.trim()
-        const normalizedPhone = phone.trim()
-
-        if (normalizedName.length < 2) {
-            setError("نام و نام‌خانوادگی را وارد کنید.")
-            return
+        if (!response.ok) {
+            throw new Error(
+                result.message || "ارسال کد تأیید ناموفق بود."
+            );
         }
 
-        if (!/^09\d{9}$/.test(normalizedPhone)) {
-            setError("شماره موبایل معتبر نیست.")
-            return
+        if (
+            process.env.NODE_ENV === "development" &&
+            result.debugOtp
+        ) {
+            console.log("Sandbox OTP:", result.debugOtp);
+        }
+
+        setCode("");
+        setStep("verify");
+    };
+
+    // مرحله اول: بررسی شماره موبایل
+    const handleCheckMobile = async (
+        e: React.FormEvent<HTMLFormElement>
+    ) => {
+        e.preventDefault();
+
+        if (loading) return;
+
+        setError("");
+
+        if (!/^09\d{9}$/.test(phone)) {
+            setError("شماره موبایل معتبر نیست.");
+            return;
         }
 
         try {
-            setLoading(true)
+            setLoading(true);
 
-            const response = await fetch("/api/send-otp", {
+            const response = await fetch("/api/check-mobile", {
                 method: "POST",
                 headers: {
                     "Content-Type": "application/json",
                 },
-                body: JSON.stringify({
-                    name: normalizedName,
-                    mobile: normalizedPhone,
-                }),
-            })
+                body: JSON.stringify({ mobile: phone }),
+            });
 
-            const result = await response.json()
+            const result = await response.json();
 
             if (!response.ok) {
                 throw new Error(
-                    result.message || "ارسال کد تأیید ناموفق بود."
-                )
+                    result.message || "بررسی شماره موبایل ناموفق بود."
+                );
             }
 
-            // Sandbox: Development only
-            if (
-                process.env.NODE_ENV === "development" &&
-                result.debugOtp
-            ) {
-                console.log("Sandbox OTP:", result.debugOtp)
+            if (result.exists) {
+                // کاربر قبلاً ثبت‌نام کرده است.
+                // بدون دریافت نام، OTP ارسال می‌شود.
+                await sendOtp();
+            } else {
+                // کاربر جدید است.
+                setStep("register");
             }
-
-            setStep("verify")
-            setCode("")
-
         } catch (error) {
             setError(
                 error instanceof Error
                     ? error.message
                     : "خطایی رخ داده است."
-            )
+            );
         } finally {
-            setLoading(false)
+            setLoading(false);
         }
-    }
+    };
 
-    // Verify OTP
-    const handleVerifyOtp = async (
+    // مرحله دوم: ثبت نام و ارسال OTP
+    const handleRegister = async (
         e: React.FormEvent<HTMLFormElement>
     ) => {
-        e.preventDefault()
+        e.preventDefault();
 
-        if (loading) return
+        if (loading) return;
 
-        setError("")
+        setError("");
 
-        if (!/^\d{6}$/.test(code)) {
-            setError("کد تأیید باید ۶ رقم باشد.")
-            return
+        const normalizedName = name.trim();
+
+        if (normalizedName.length < 2) {
+            setError("نام باید حداقل ۲ کاراکتر باشد.");
+            return;
         }
 
         try {
-            setLoading(true)
+            setLoading(true);
+            await sendOtp(normalizedName);
+        } catch (error) {
+            setError(
+                error instanceof Error
+                    ? error.message
+                    : "ارسال کد تأیید ناموفق بود."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    // مرحله سوم: تأیید OTP
+    const handleVerifyOtp = async (
+        e: React.FormEvent<HTMLFormElement>
+    ) => {
+        e.preventDefault();
+
+        if (loading) return;
+
+        setError("");
+
+        if (!/^\d{6}$/.test(code)) {
+            setError("کد تأیید باید ۶ رقم باشد.");
+            return;
+        }
+
+        try {
+            setLoading(true);
 
             const response = await fetch("/api/verify-otp", {
                 method: "POST",
@@ -112,43 +163,51 @@ function LoginPage() {
                     mobile: phone,
                     code,
                 }),
-            })
+            });
 
-            const result = await response.json()
+            const result = await response.json();
 
             if (!response.ok) {
                 throw new Error(
                     result.message || "کد تأیید نامعتبر است."
-                )
+                );
             }
 
-            router.replace("/library")
-            router.refresh()
-
+            router.replace("/library");
+            router.refresh();
         } catch (error) {
             setError(
                 error instanceof Error
                     ? error.message
                     : "خطایی رخ داده است."
-            )
+            );
         } finally {
-            setLoading(false)
+            setLoading(false);
         }
-    }
+    };
 
-    // Change phone number
-    const handleChangePhone = () => {
-        setStep("register")
-        setCode("")
-        setError("")
-    }
+    // بازگشت به مرحله قبل
+    const handleBack = () => {
+        if (loading) return;
+
+        setError("");
+        setCode("");
+
+        if (step === "verify") {
+            setStep("mobile");
+        } else if (step === "register") {
+            setStep("mobile");
+        }
+    };
 
     return (
         <form
             onSubmit={
-                step === "register"
-                    ? handleSendOtp
-                    : handleVerifyOtp
+                step === "mobile"
+                    ? handleCheckMobile
+                    : step === "register"
+                        ? handleRegister
+                        : handleVerifyOtp
             }
             className="flex flex-col gap-y-4 items-center px-4"
         >
@@ -160,15 +219,18 @@ function LoginPage() {
                 alt="logo"
             />
 
-            {step === "register" ? (
+            {/* مرحله اول: شماره موبایل */}
+            {step === "mobile" && (
                 <>
                     <span>
-                        برای عضویت در باشگاه اطلاعات زیر را وارد کنید
+                        برای ورود یا عضویت، شماره موبایل خود را وارد کنید.
                     </span>
 
-                    {/* Phone */}
                     <div className="flex flex-col gap-2 w-full">
-                        <label htmlFor="phone" className="text-xs text-foreground-1">
+                        <label
+                            htmlFor="phone"
+                            className="text-xs text-foreground-1"
+                        >
                             شماره همراه
                         </label>
 
@@ -193,10 +255,44 @@ function LoginPage() {
                         />
                     </div>
 
-                    {/* Name */}
+                    {error && (
+                        <p
+                            role="alert"
+                            className="text-sm text-red-500 w-full"
+                        >
+                            {error}
+                        </p>
+                    )}
+
+                    <Button
+                        type="submit"
+                        disabled={loading || phone.length !== 11}
+                        className="w-full mt-12"
+                    >
+                        {loading
+                            ? "در حال بررسی..."
+                            : "ادامه"}
+                    </Button>
+                </>
+            )}
+
+            {/* مرحله دوم: نام کاربر جدید */}
+            {step === "register" && (
+                <>
+                    <span>
+                        خوش آمدید! برای عضویت نام خود را وارد کنید.
+                    </span>
+
+                    <p dir="ltr" className="font-medium">
+                        {phone}
+                    </p>
+
                     <div className="flex flex-col gap-2 w-full">
-                        <label htmlFor="name" className="text-xs text-foreground-1">
-                            نام و نام‌خانوادگی
+                        <label
+                            htmlFor="name"
+                            className="text-xs text-foreground-1"
+                        >
+                            نام
                         </label>
 
                         <input
@@ -205,6 +301,7 @@ function LoginPage() {
                             autoComplete="name"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
+                            placeholder="نام خود را وارد کنید"
                             className="bg-gray-light border border-gray-middle rounded-lg py-2 px-3 outline-none focus:border-gray-400"
                             disabled={loading}
                         />
@@ -221,13 +318,27 @@ function LoginPage() {
 
                     <Button
                         type="submit"
-                        disabled={loading}
+                        disabled={loading || name.trim().length < 2}
                         className="w-full mt-12"
                     >
-                        {loading ? "در حال ارسال..." : "دریافت کد تأیید"}
+                        {loading
+                            ? "در حال ارسال..."
+                            : "دریافت کد تأیید"}
                     </Button>
+
+                    <button
+                        type="button"
+                        onClick={handleBack}
+                        disabled={loading}
+                        className="text-sm text-gray-500 hover:text-gray-800"
+                    >
+                        تغییر شماره موبایل
+                    </button>
                 </>
-            ) : (
+            )}
+
+            {/* مرحله سوم: تأیید OTP */}
+            {step === "verify" && (
                 <>
                     <span>
                         کد تأیید ارسال‌شده به شماره زیر را وارد کنید.
@@ -237,9 +348,11 @@ function LoginPage() {
                         {phone}
                     </p>
 
-                    {/* OTP */}
                     <div className="flex flex-col gap-1 w-full">
-                        <label htmlFor="code" className="text-sm">
+                        <label
+                            htmlFor="code"
+                            className="text-sm"
+                        >
                             کد تأیید
                         </label>
 
@@ -279,21 +392,23 @@ function LoginPage() {
                         disabled={loading || code.length !== 6}
                         className="w-full mt-12"
                     >
-                        {loading ? "در حال بررسی..." : "تأیید و ورود"}
+                        {loading
+                            ? "در حال بررسی..."
+                            : "تأیید و ورود"}
                     </Button>
 
                     <button
                         type="button"
-                        onClick={handleChangePhone}
+                        onClick={handleBack}
                         disabled={loading}
-                        className="text-sm text-gray-500 hover:text-gray-800 disabled:opacity-50"
+                        className="text-sm text-gray-500 hover:text-gray-800"
                     >
                         تغییر شماره موبایل
                     </button>
                 </>
             )}
         </form>
-    )
+    );
 }
 
-export default LoginPage
+export default LoginPage;

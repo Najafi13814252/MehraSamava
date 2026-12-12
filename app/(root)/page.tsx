@@ -1,10 +1,49 @@
-// import Hero from "./_components/hero";
+import Image from "next/image"
+import Link from "next/link"
 
-export default function Home() {
+import { getActiveBanners } from "@/data/banner"
+
+export default async function Home() {
+  const banners = await getActiveBanners()
+
+  if (banners.length === 0) return null
+
   return (
-    <>
-      {/* <Hero /> */}
-      <div></div>
-    </>
-  );
+    <section
+      aria-label="بنرهای صفحه اصلی"
+      className="w-full flex flex-col gay8"
+    >
+      {banners.map((banner, index) => {
+        const content = (
+          <div className="relative aspect-4/3 overflow-hidden rounded-lg">
+            <Image
+              src={banner.imageUrl}
+              alt={banner.title}
+              fill
+              unoptimized
+              sizes="(max-width: 800px) 100vw, 50vw"
+              priority={index === 0}
+              className="object-cover"
+            />
+          </div>
+        )
+
+        return (
+          <article key={banner.id}>
+            {banner.link ? (
+              <Link
+                href={banner.link}
+                aria-label={banner.title}
+                className="block"
+              >
+                {content}
+              </Link>
+            ) : (
+              content
+            )}
+          </article>
+        )
+      })}
+    </section>
+  )
 }

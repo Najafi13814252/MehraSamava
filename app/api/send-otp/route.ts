@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
@@ -8,7 +9,6 @@ import { sendOtpSms } from "@/lib/sms";
 export async function POST(request: NextRequest) {
     try {
         const body = await request.json();
-
         const validation = sendOtpSchema.safeParse(body);
 
         if (!validation.success) {
@@ -24,6 +24,26 @@ export async function POST(request: NextRequest) {
 
         const { name, mobile } = validation.data;
 
+        // بررسی وجود کاربر در دیتابیس
+        const existingUser = await prisma.user.findUnique({
+            where: { mobile },
+            select: { id: true, name: true },
+        });
+
+        // برای کاربر جدید، نام الزامی است.
+        // برای کاربر قدیمی، نام از دیتابیس خوانده می‌شود.
+        const otpName = existingUser?.name ?? name?.trim();
+
+        if (!otpName || otpName.length < 2) {
+            return NextResponse.json(
+                {
+                    success: false,
+                    message: "لطفاً نام خود را وارد کنید.",
+                },
+                { status: 400 }
+            );
+        }
+
         // محدودیت ارسال مجدد: ۶۰ ثانیه
         const existingOtp = await prisma.otp.findUnique({
             where: { mobile },
@@ -31,8 +51,7 @@ export async function POST(request: NextRequest) {
 
         if (
             existingOtp &&
-            Date.now() - existingOtp.createdAt.getTime() <
-            60 * 1000
+            Date.now() - existingOtp.createdAt.getTime() < 60 * 1000
         ) {
             return NextResponse.json(
                 {
@@ -47,24 +66,22 @@ export async function POST(request: NextRequest) {
 
         const expiresAt = new Date(
             Date.now() +
-            Number(process.env.OTP_EXPIRES_IN || 120) *
-            1000
+            Number(process.env.OTP_EXPIRES_IN || 120) * 1000
         );
 
-        // ابتدا OTP را در دیتابیس ذخیره می‌کنیم.
         await prisma.otp.upsert({
             where: { mobile },
 
             create: {
                 mobile,
-                name,
+                name: otpName,
                 codeHash: hashOtp(mobile, code),
                 expiresAt,
                 attempts: 0,
             },
 
             update: {
-                name,
+                name: otpName,
                 codeHash: hashOtp(mobile, code),
                 expiresAt,
                 attempts: 0,
@@ -72,11 +89,10 @@ export async function POST(request: NextRequest) {
             },
         });
 
-        // ارسال OTP
+        // ارسال پیامک
         try {
             await sendOtpSms({ mobile, code });
         } catch (error) {
-            // اگر ارسال ناموفق بود، OTP را حذف می‌کنیم.
             await prisma.otp.deleteMany({
                 where: { mobile },
             });
@@ -101,7 +117,7 @@ export async function POST(request: NextRequest) {
             message: "کد تایید با موفقیت ارسال شد",
         };
 
-        // فقط برای تست Sandbox در محیط Development
+        // فقط در محیط توسعه و حالت Sandbox
         if (
             process.env.SMS_MODE === "sandbox" &&
             process.env.NODE_ENV === "development"

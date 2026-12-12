@@ -4,7 +4,8 @@ export const sendOtpSchema = z.object({
     name: z.string()
         .trim()
         .min(2, "نام باید حداقل ۲ کاراکتر باشد")
-        .max(50),
+        .max(50)
+        .optional(),
 
     mobile: z.string()
         .trim()

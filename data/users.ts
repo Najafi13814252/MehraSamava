@@ -3,6 +3,7 @@ import "server-only"
 import type { Prisma } from "@/generated/prisma/client"
 import { prisma } from "@/lib/prisma"
 import { requireAdmin } from "@/lib/auth/admin"
+import { getCurrentUser } from "@/lib/auth/session"
 
 export const PAGE_SIZE = 20
 
@@ -42,4 +43,52 @@ export async function getUserDetail(id: string) {
             },
         },
     })
+}
+
+export async function getProfileData() {
+    const user = await getCurrentUser();
+
+    if (!user) {
+        return null;
+    }
+
+    const [winners, payments] = await Promise.all([
+        prisma.winner.findMany({
+            where: {
+                userId: user.id,
+            },
+            include: {
+                prize: {
+                    select: {
+                        title: true,
+                    },
+                },
+                contest: {
+                    select: {
+                        title: true,
+                    },
+                },
+            },
+            orderBy: {
+                createdAt: "desc",
+            },
+        }),
+
+        prisma.payment.findMany({
+            where: {
+                order: {
+                    userId: user.id,
+                },
+            },
+            orderBy: {
+                createdAt: "desc",
+            },
+        }),
+    ]);
+
+    return {
+        user,
+        winners,
+        payments,
+    };
 }

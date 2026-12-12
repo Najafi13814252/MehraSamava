@@ -119,6 +119,7 @@ export async function POST(request: NextRequest) {
                 throw new Error("OTP_ALREADY_USED");
             }
 
+
             const user = await tx.user.upsert({
                 where: { mobile },
 
@@ -127,10 +128,10 @@ export async function POST(request: NextRequest) {
                     mobile,
                 },
 
-                update: {
-                    name: otp.name,
-                },
+                // نام کاربران قبلی نباید با ورود مجدد تغییر کند.
+                update: {},
             });
+
 
             const session = await tx.session.create({
                 data: {
