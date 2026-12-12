@@ -248,6 +248,8 @@ model Payment {
   authority String? @unique
   refId     BigInt? @unique
 
+  gatewayRef String? @unique
+
   status PaymentStatus @default(PENDING)
 
   cardPan String?

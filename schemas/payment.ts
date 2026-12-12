@@ -1,5 +1,5 @@
 import z from "zod";
 
 export const createPaymentSchema = z.object({
-    method: z.literal("mehra"),
+    method: z.enum(["mehra", "online"]),
 });

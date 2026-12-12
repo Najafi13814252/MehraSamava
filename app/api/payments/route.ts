@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
@@ -5,7 +6,16 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { getCartItems } from "@/data/cart";
 import { createPaymentSchema } from "@/schemas/payment";
 import { tomanToRial } from "@/lib/payment/pricing";
-import { createMehraPayment, getMehraPaymentUrl } from "@/lib/payment/mehra";
+
+import {
+    createMehraPayment,
+    getMehraPaymentUrl,
+} from "@/lib/payment/mehra";
+
+import {
+    createSepToken,
+    getSepPaymentUrl,
+} from "@/lib/payment/sep";
 
 export async function POST(request: NextRequest) {
     try {
@@ -29,11 +39,11 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        // سبد خرید و قیمت‌ها فقط از دیتابیس خوانده می‌شوند (تومان).
-        // کتاب‌های قبلاً خریداری‌شده در getCartItems حذف شده‌اند.
+        const method = validation.data.method;
+
         const { items, total } = await getCartItems(user.id);
 
-        if (items.length === 0) {
+        if (!items.length) {
             return NextResponse.json(
                 { message: "سبد خرید شما خالی است." },
                 { status: 400 }
@@ -42,7 +52,11 @@ export async function POST(request: NextRequest) {
 
         const amountRial = tomanToRial(total);
 
-        if (amountRial < 1000 || amountRial > 2147483647) {
+        if (
+            !Number.isSafeInteger(amountRial) ||
+            amountRial < 1000 ||
+            amountRial > 2147483647
+        ) {
             return NextResponse.json(
                 { message: "مبلغ سفارش معتبر نیست." },
                 { status: 400 }
@@ -60,6 +74,8 @@ export async function POST(request: NextRequest) {
                 ? `خرید کتاب ${items[0].title}`
                 : `خرید ${items.length} کتاب صوتی`;
 
+        const provider = method === "online" ? "ONLINE" : "MEHRA";
+
         const order = await prisma.order.create({
             data: {
                 userId: user.id,
@@ -68,7 +84,7 @@ export async function POST(request: NextRequest) {
                     create: items.map((item) => ({
                         bookId: item.bookId,
                         title: item.title,
-                        unitPrice: item.unitPrice, // قیمت لحظه‌ی خرید
+                        unitPrice: item.unitPrice,
                         quantity: 1,
                     })),
                 },
@@ -76,28 +92,60 @@ export async function POST(request: NextRequest) {
                     create: {
                         amount: amountRial,
                         description,
+                        provider,
                     },
                 },
             },
-            include: { payments: true },
+            include: {
+                payments: true,
+            },
         });
 
         const payment = order.payments[0];
 
-        let gateway;
-
         try {
-            gateway = await createMehraPayment({
-                amount: amountRial,
-                description,
-                orderId: order.id,
-                callbackUrl: `${appUrl}/api/payments/callback`,
-                mobile: user.mobile,
+            let authority: string;
+            let paymentUrl: string;
+
+            if (method === "online") {
+                const gateway = await createSepToken({
+                    amount: amountRial,
+                    orderId: order.id,
+                    mobile: user.mobile,
+                });
+
+                authority = gateway.token;
+                paymentUrl = getSepPaymentUrl(payment.id);
+            } else {
+                const gateway = await createMehraPayment({
+                    amount: amountRial,
+                    description,
+                    orderId: order.id,
+                    callbackUrl:
+                        `${appUrl}/api/payments/callback`,
+                    mobile: user.mobile,
+                });
+
+                authority = gateway.authority;
+                paymentUrl = getMehraPaymentUrl(
+                    gateway.authority
+                );
+            }
+
+            await prisma.payment.update({
+                where: { id: payment.id },
+                data: { authority },
+            });
+
+            return NextResponse.json({
+                success: true,
+                paymentUrl,
             });
         } catch (error) {
-            // بدون Authority امکان پرداخت وجود ندارد، پس سفارش را ببند.
-            // سبد خرید دست‌نخورده می‌ماند تا کاربر دوباره تلاش کند.
-            console.error("Mehra request error:", error);
+            console.error(
+                `${provider} payment creation error:`,
+                error
+            );
 
             await prisma.$transaction([
                 prisma.payment.update({
@@ -117,20 +165,13 @@ export async function POST(request: NextRequest) {
             ]);
 
             return NextResponse.json(
-                { message: "اتصال به درگاه پرداخت ناموفق بود. دوباره تلاش کنید." },
+                {
+                    message:
+                        "اتصال به درگاه پرداخت ناموفق بود. دوباره تلاش کنید.",
+                },
                 { status: 502 }
             );
         }
-
-        await prisma.payment.update({
-            where: { id: payment.id },
-            data: { authority: gateway.authority },
-        });
-
-        return NextResponse.json({
-            success: true,
-            paymentUrl: getMehraPaymentUrl(gateway.authority),
-        });
     } catch (error) {
         console.error("Payment creation error:", error);
 

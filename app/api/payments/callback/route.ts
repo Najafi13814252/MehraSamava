@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 import { prisma } from "@/lib/prisma";
 import { getMerchantId, verifyMehraPayment } from "@/lib/payment/mehra";
+import { handleSepCallback } from "@/lib/payment/sep-callback";
 
 interface CallbackInfo {
     authority: string;
@@ -208,20 +209,81 @@ async function handleCallback(callback: CallbackInfo | null) {
     return resultRedirect("success", payment.orderId);
 }
 
+async function handleSepGet(request: NextRequest) {
+    const p = request.nextUrl.searchParams;
+
+    const result = await handleSepCallback({
+        Token: p.get("Token") ?? "",
+        ResNum: p.get("ResNum") ?? "",
+        RefNum: p.get("RefNum") ?? "",
+        TraceNo: p.get("TraceNo") ?? undefined,
+        State: p.get("State") ?? undefined,
+        Status: p.get("Status") ?? undefined,
+        TerminalId: p.get("TerminalId") ?? undefined,
+        MID: p.get("MID") ?? undefined,
+    });
+
+    return resultRedirect(
+        result.status,
+        "orderId" in result ? result.orderId : undefined
+    );
+}
+
+async function handleSepPost(request: NextRequest) {
+    const form = await request.formData();
+
+    const result = await handleSepCallback({
+        Token: String(form.get("Token") ?? ""),
+        ResNum: String(form.get("ResNum") ?? ""),
+        RefNum: String(form.get("RefNum") ?? ""),
+        TraceNo: String(form.get("TraceNo") ?? ""),
+        State: String(form.get("State") ?? ""),
+        Status: String(form.get("Status") ?? ""),
+        TerminalId: String(form.get("TerminalId") ?? ""),
+        MID: String(form.get("MID") ?? ""),
+    });
+
+    return resultRedirect(
+        result.status,
+        "orderId" in result ? result.orderId : undefined
+    );
+}
+
 export async function GET(request: NextRequest) {
     try {
+        if (request.nextUrl.searchParams.has("Token")) {
+            return await handleSepGet(request);
+        }
+
         return await handleCallback(parseGet(request));
     } catch (error) {
-        console.error("Mehra GET callback:", error);
+        console.error("Payment GET callback:", error);
         return resultRedirect("pending");
     }
 }
 
 export async function POST(request: NextRequest) {
     try {
+        const contentType =
+            request.headers.get("content-type") ?? "";
+
+        if (
+            contentType.includes("application/x-www-form-urlencoded") ||
+            contentType.includes("multipart/form-data")
+        ) {
+            const form = await request.clone().formData();
+
+            if (form.has("Token")) {
+                return await handleSepPost(request);
+            }
+        }
+
         return await handleCallback(await parsePost(request));
     } catch (error) {
-        console.error("Mehra POST callback:", error);
+        console.error("Payment POST callback:", error);
         return resultRedirect("pending");
     }
 }
+
+
+

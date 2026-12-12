@@ -7,17 +7,24 @@ import Link from "next/link"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/cn"
 
-type Method = "mehra" | "online"
+type Method = "mehra" | "sep"
 
 const methods: {
     id: Method
     title: string
     description: string
-    disabled?: boolean
 }[] = [
-        { id: "mehra", title: "پرداخت با مهراکارت", description: "پرداخت آسان با مهرا" },
-        { id: "online", title: "پرداخت آنلاین", description: "خرید از طریق کارت‌های بانکی", disabled: true },
-    ]
+    {
+        id: "mehra",
+        title: "پرداخت با مهراکارت",
+        description: "پرداخت آسان با مهرا",
+    },
+    {
+        id: "sep",
+        title: "پرداخت آنلاین",
+        description: "خرید از طریق کارت‌های بانکی",
+    },
+]
 
 function CheckoutForm() {
     const [method, setMethod] = useState<Method | null>(null)
@@ -25,7 +32,7 @@ function CheckoutForm() {
     const [error, setError] = useState("")
 
     async function handleConfirm() {
-        if (method !== "mehra" || loading) return
+        if (!method || loading) return
 
         setError("")
         setLoading(true)
@@ -33,20 +40,27 @@ function CheckoutForm() {
         try {
             const response = await fetch("/api/payments", {
                 method: "POST",
-                headers: { "Content-Type": "application/json" },
+                headers: {
+                    "Content-Type": "application/json",
+                },
                 body: JSON.stringify({ method }),
             })
 
             const result = await response.json().catch(() => null)
 
             if (!response.ok || !result?.paymentUrl) {
-                throw new Error(result?.message || "خطا در ایجاد پرداخت")
+                throw new Error(
+                    result?.message || "خطا در ایجاد پرداخت"
+                )
             }
 
-            // انتقال به صفحه درگاه؛ loading تا تغییر صفحه فعال می‌ماند
             window.location.assign(result.paymentUrl)
         } catch (err) {
-            setError(err instanceof Error ? err.message : "خطا در پرداخت")
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "خطا در پرداخت"
+            )
             setLoading(false)
         }
     }
@@ -60,19 +74,36 @@ function CheckoutForm() {
                     <label
                         key={item.id}
                         className={cn(
-                            "flex items-center gap-x-3 rounded-lg border bg-white p-3 transition-colors",
-                            item.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer",
-                            method === item.id ? "border-primary" : "border-gray-middle"
+                            "flex items-center gap-x-3 rounded-lg border bg-white p-3 transition-colors cursor-pointer",
+                            method === item.id
+                                ? "border-primary"
+                                : "border-gray-middle",
+                            loading && "pointer-events-none opacity-60"
                         )}
                     >
-                        {item.id === "mehra" && (
-                            <Image src="/mehra-logo.svg" width={40} height={40} alt="" />
+                        {item.id === "mehra" ? (
+                            <Image
+                                src="/mehra-logo.svg"
+                                width={40}
+                                height={40}
+                                alt="مهراکارت"
+                            />
+                        ) : (
+                            <Image
+                                src="/sep-logo.png"
+                                width={40}
+                                height={40}
+                                alt="sep"
+                            />
                         )}
 
                         <div className="flex-1">
-                            <p className="text-sm font-bold">{item.title}</p>
+                            <p className="text-sm font-bold">
+                                {item.title}
+                            </p>
+
                             <p className="text-xs text-foreground-2">
-                                {item.disabled ? "به‌زودی" : item.description}
+                                {item.description}
                             </p>
                         </div>
 
@@ -81,7 +112,7 @@ function CheckoutForm() {
                             name="method"
                             value={item.id}
                             checked={method === item.id}
-                            disabled={item.disabled || loading}
+                            disabled={loading}
                             onChange={() => setMethod(item.id)}
                             className="size-5 accent-primary"
                         />
@@ -98,10 +129,10 @@ function CheckoutForm() {
             <div className="fixed inset-x-0 bottom-0 flex gap-x-3 border-t border-gray-middle bg-white p-4">
                 <Button
                     onClick={handleConfirm}
-                    disabled={method !== "mehra" || loading}
+                    disabled={!method || loading}
                     className="flex-1 py-3 disabled:opacity-50"
                 >
-                    {loading ? "در حال انتقال..." : "تایید"}
+                    {loading ? "در حال انتقال..." : "تأیید"}
                 </Button>
 
                 <Link
