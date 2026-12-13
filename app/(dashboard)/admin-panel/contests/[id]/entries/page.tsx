@@ -1,28 +1,21 @@
 import { notFound } from "next/navigation"
-import { prisma } from "@/lib/prisma"
-import { requireAdmin } from "@/lib/auth/admin"
 import PageHeader from "@/app/(dashboard)/_components/page-header"
 import DataTable from "@/app/(dashboard)/_components/data-table"
 import Badge from "@/app/(dashboard)/_components/badge"
 import ReviewButtons from "./_components/review-buttons"
-
+import { getEntries } from "@/data/dashboard"
+import { Suspense } from "react"
+import ContestHandlerSkeleton from "../../_components/contest-skeleton"
 
 export default async function EntriesPage({ params }: { params: Promise<{ id: string }> }) {
-    await requireAdmin()
     const { id } = await params
 
-    const contest = await prisma.contest.findUnique({ where: { id }, select: { title: true } })
+    const { contest, entries } = await getEntries(id)
+
     if (!contest) notFound()
 
-    const entries = await prisma.contestEntry.findMany({
-        where: { contestId: id },
-        orderBy: { createdAt: "desc" },
-        take: 100,
-        include: { user: { select: { name: true, mobile: true } }, winner: { select: { id: true } } },
-    })
-
     return (
-        <>
+        <Suspense fallback={<ContestHandlerSkeleton />}>
             <PageHeader title={`ورودی‌ها: ${contest.title}`} description="بررسی فایل‌های صوتی و نمره‌ی آزمون" />
             <DataTable
                 rows={entries}
@@ -57,6 +50,6 @@ export default async function EntriesPage({ params }: { params: Promise<{ id: st
                     },
                 ]}
             />
-        </>
+        </Suspense>
     )
 }

@@ -1,5 +1,4 @@
 import Image from "next/image"
-import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
 import { ArrowRight02Icon, Clock01Icon, PlayIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -37,13 +36,13 @@ async function ChaptersList({
     return (
         <section className="absolute top-0 min-h-screen w-full bg-white">
             {/* Header */}
-            <Link
+            <a
                 href={backHref}
                 className="flex items-center gap-x-2 border-b border-gray-middle p-3 text-sm font-medium"
             >
                 <HugeiconsIcon icon={ArrowRight02Icon} className="size-5" />
                 فهرست {book.title}
-            </Link>
+            </a>
 
             {/* Book info */}
             <div className="flex items-center gap-x-4 border-b border-gray-light p-4">

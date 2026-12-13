@@ -1,7 +1,6 @@
 "use server"
 
 import { revalidatePath, updateTag } from "next/cache"
-import { UTApi } from "uploadthing/server"
 import { prisma } from "@/lib/prisma"
 import { requireAdmin } from "@/lib/auth/admin"
 import { bookSchema } from "@/schemas/book"

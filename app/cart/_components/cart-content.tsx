@@ -3,15 +3,14 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 import { getCurrentUser } from "@/lib/auth/session"
 import { getCartItems } from "@/data/cart"
-import { Button, buttonVariants } from "@/components/ui/button"
-import { cn } from "@/lib/cn"
+import { Button } from "@/components/ui/button"
 import RemoveButton from "./remove-button"
 
 const fa = (n: number) => n.toLocaleString("fa-IR")
 
 export default async function CartContent() {
     const user = await getCurrentUser()
-    if (!user) redirect("/login")
+    if (!user) redirect("/")
 
     const { items, total } = await getCartItems(user.id)
 

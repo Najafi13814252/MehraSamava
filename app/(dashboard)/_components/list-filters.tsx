@@ -18,7 +18,7 @@ export default function ListFilters({
             <input name="q" defaultValue={q} placeholder={placeholder} className={field + " w-full sm:w-72"} />
             {statuses && (
                 <select name="status" defaultValue={status ?? ""} className={field}>
-                    <option value="">همه‌ی وضعیت‌ها</option>
+                    <option value="" className="font-arad">همه‌ی وضعیت‌ها</option>
                     {statuses.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
                 </select>
             )}

@@ -1,19 +1,22 @@
 import { notFound } from "next/navigation"
-import { prisma } from "@/lib/prisma"
-import { requireAdmin } from "@/lib/auth/admin"
 import BookForm from "../_components/book-form"
 import PageHeader from "@/app/(dashboard)/_components/page-header"
+import { Suspense } from "react"
+import { getEditedUser } from "@/data/dashboard"
 
-export default async function EditBookPage({ params }: { params: Promise<{ id: string }> }) {
-    await requireAdmin()
+export default function EditBookPage({ params }: { params: Promise<{ id: string }> }) {
+    return (
+        <Suspense >
+            <EditBookHandler params={params} />
+        </Suspense>
+    )
+}
+
+async function EditBookHandler({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params
 
-    const book = await prisma.book.findUnique({
-        where: { id },
-        include: { chapters: { orderBy: { position: "asc" } } },
-    })
+    const book = await getEditedUser(id)
     if (!book) notFound()
-
     return (
         <>
             <PageHeader title={`ویرایش: ${book.title}`} />

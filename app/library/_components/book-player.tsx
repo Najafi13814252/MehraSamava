@@ -35,10 +35,10 @@ async function BookPlayer({
 
   return (
     <section className="absolute top-0 bg-white w-full">
-      <Link href={`/library/${bookId}`} className="flex items-center gap-x-2 p-3 font-medium text-sm border-b border-gray-middle">
+      <a href={`/library/${bookId}`} className="flex items-center gap-x-2 p-3 font-medium text-sm border-b border-gray-middle">
         <HugeiconsIcon icon={ArrowRight02Icon} className="size-5" />
         {audioBook.title}
-      </Link>
+      </a>
 
       <div className="mt-4 flex flex-col items-center gap-y-8">
         <div className="relative w-50 aspect-2/2.5 mx-auto">

@@ -46,49 +46,89 @@ export async function getUserDetail(id: string) {
 }
 
 export async function getProfileData() {
+    "use cache: private"
     const user = await getCurrentUser();
 
     if (!user) {
         return null;
     }
 
-    const [winners, payments] = await Promise.all([
-        prisma.winner.findMany({
-            where: {
-                userId: user.id,
-            },
-            include: {
-                prize: {
-                    select: {
-                        title: true,
-                    },
-                },
-                contest: {
-                    select: {
-                        title: true,
-                    },
+    const winners = await prisma.winner.findMany({
+        where: {
+            userId: user.id,
+        },
+        include: {
+            prize: {
+                select: {
+                    title: true,
                 },
             },
-            orderBy: {
-                createdAt: "desc",
-            },
-        }),
-
-        prisma.payment.findMany({
-            where: {
-                order: {
-                    userId: user.id,
+            contest: {
+                select: {
+                    title: true,
                 },
             },
-            orderBy: {
-                createdAt: "desc",
-            },
-        }),
-    ]);
+        },
+        orderBy: {
+            createdAt: "desc",
+        },
+    })
 
     return {
         user,
         winners,
-        payments,
     };
+}
+
+
+export async function getMyLibraryBooks() {
+    "use cache: private"
+    const user = await getCurrentUser();
+
+    if (!user) {
+        return null;
+    }
+
+    return prisma.book.findMany({
+        where: {
+            orderItems: {
+                some: {
+                    order: {
+                        userId: user.id,
+                        status: "PAID",
+                    },
+                },
+            },
+        },
+        select: {
+            id: true,
+            title: true,
+            imageUrl: true,
+            author: true,
+            durationSec: true,
+        },
+        orderBy: {
+            createdAt: "desc",
+        },
+    });
+}
+
+export async function getMyPayments() {
+    "use private: private"
+    const user = await getCurrentUser();
+
+    if (!user) {
+        return null;
+    }
+
+    return prisma.payment.findMany({
+        where: {
+            order: {
+                userId: user.id,
+            },
+        },
+        orderBy: {
+            createdAt: "desc",
+        },
+    });
 }

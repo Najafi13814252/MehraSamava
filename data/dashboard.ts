@@ -6,6 +6,7 @@ import { requireAdmin } from "@/lib/auth/admin"
 const DAY = 24 * 60 * 60 * 1000
 
 export async function getStats() {
+    "use cache: private"
     await requireAdmin()
     const now = new Date()
 
@@ -37,6 +38,7 @@ export async function getStats() {
 }
 
 export async function getAttention() {
+    "use cache: private"
     await requireAdmin()
     const now = new Date()
 
@@ -62,6 +64,7 @@ export async function getAttention() {
 }
 
 export async function getSalesSeries(days = 14) {
+    "use cache: private"
     await requireAdmin()
 
     const since = new Date(Date.now() - days * DAY)
@@ -97,6 +100,7 @@ export async function getSalesSeries(days = 14) {
 }
 
 export async function getTopBooks() {
+    "use cache: private"
     await requireAdmin()
 
     const rows = await prisma.orderItem.groupBy({
@@ -119,6 +123,7 @@ export async function getTopBooks() {
 }
 
 export async function getRecentOrders() {
+    "use cache: private"
     await requireAdmin()
 
     return prisma.order.findMany({
@@ -130,4 +135,132 @@ export async function getRecentOrders() {
             items: { select: { title: true } },
         },
     })
+}
+
+export async function getBooksInDashboard() {
+    "use cache: private"
+    await requireAdmin()
+    const books = await prisma.book.findMany({
+        orderBy: { createdAt: "desc" },
+        include: {
+            _count: {
+                select: {
+                    chapters: true, orderItems: {
+                        where: {
+                            order: {
+                                status: 'PAID'
+                            }
+                        }
+                    }
+                }
+            }
+        },
+    })
+
+    return books
+}
+
+export async function getContests() {
+    "use cache: private"
+
+    await requireAdmin()
+    const now = new Date()
+    const contests = await prisma.contest.findMany({
+        orderBy: { createdAt: "desc" },
+        include: {
+            book: { select: { title: true } },
+            prizes: { select: { quantity: true } },
+            _count: { select: { entries: true, winners: true } },
+        },
+    })
+
+    return { contests, now }
+}
+
+export async function getEditedUser(id: string) {
+    "use cache: private"
+
+    await requireAdmin()
+    const book = await prisma.book.findUnique({
+        where: { id },
+        include: { chapters: { orderBy: { position: "asc" } } },
+    })
+
+    return book
+}
+
+export async function getEditedContest(id: string) {
+    "use cache: private"
+
+    await requireAdmin()
+    const [contest, books, quizCount] = await Promise.all([
+        prisma.contest.findUnique({
+            where: { id },
+            include: {
+                questions: { orderBy: { position: "asc" } },
+                prizes: { orderBy: { position: "asc" } },
+            },
+        }),
+        prisma.book.findMany({ select: { id: true, title: true } }),
+        prisma.contestEntry.count({ where: { contestId: id, quizAt: { not: null } } }),
+    ])
+
+    return { contest, books, quizCount }
+}
+
+export async function getNewContest() {
+    "use cache: private"
+
+    await requireAdmin()
+    const books = await prisma.book.findMany({ select: { id: true, title: true }, orderBy: { createdAt: "desc" } })
+
+    return books
+}
+
+export async function getEntries(id: string) {
+    "use cache: private"
+
+    await requireAdmin()
+    await requireAdmin()
+    const contest = await prisma.contest.findUnique({ where: { id }, select: { title: true } })
+
+    const entries = await prisma.contestEntry.findMany({
+        where: { contestId: id },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        include: { user: { select: { name: true, mobile: true } }, winner: { select: { id: true } } },
+    })
+
+    return { contest, entries }
+}
+
+export async function getDraw(id: string) {
+    "use cache: private"
+
+    await requireAdmin()
+    const contest = await prisma.contest.findUnique({
+        where: { id },
+        include: {
+            prizes: {
+                orderBy: { position: "asc" },
+                include: { winners: { include: { user: { select: { name: true, mobile: true } } } } },
+            },
+        },
+    })
+
+    const [entries, eligible] = await Promise.all([
+        prisma.contestEntry.count({ where: { contestId: id } }),
+        prisma.contestEntry.count({
+            where: {
+                contestId: id,
+                winner: null,
+                OR: [
+                    { voiceStatus: "APPROVED" },
+                    { quizAt: { not: null }, score: { gte: contest!.minScore } },
+                ],
+            },
+        }),
+    ])
+    const ended = contest!.endsAt <= new Date()
+    return { contest, entries, eligible, ended }
 }

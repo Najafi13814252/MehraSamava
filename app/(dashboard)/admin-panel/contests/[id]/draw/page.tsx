@@ -1,42 +1,24 @@
 import { notFound } from "next/navigation"
-import { prisma } from "@/lib/prisma"
-import { requireAdmin } from "@/lib/auth/admin"
 import PageHeader from "@/app/(dashboard)/_components/page-header"
 import StatCard from "@/app/(dashboard)/_components/stat-card"
 import DrawPrize from "./_components/draw-prize"
+import { getDraw } from "@/data/dashboard"
+import { Suspense } from "react"
+import ContestHandlerSkeleton from "../../_components/contest-skeleton"
 
+export default function DrawPage({ params }: { params: Promise<{ id: string }> }) {
+    return (
+        <Suspense fallback={<ContestHandlerSkeleton />}>
+            <DrawHandler params={params} />
+        </Suspense>
+    )
+}
 
-export default async function DrawPage({ params }: { params: Promise<{ id: string }> }) {
-    await requireAdmin()
+async function DrawHandler({ params }: { params: Promise<{ id: string }> }) {
     const { id } = await params
+    const { contest, eligible, entries, ended } = await getDraw(id)
 
-    const contest = await prisma.contest.findUnique({
-        where: { id },
-        include: {
-            prizes: {
-                orderBy: { position: "asc" },
-                include: { winners: { include: { user: { select: { name: true, mobile: true } } } } },
-            },
-        },
-    })
     if (!contest) notFound()
-
-    const [entries, eligible] = await Promise.all([
-        prisma.contestEntry.count({ where: { contestId: id } }),
-        prisma.contestEntry.count({
-            where: {
-                contestId: id,
-                winner: null,
-                OR: [
-                    { voiceStatus: "APPROVED" },
-                    { quizAt: { not: null }, score: { gte: contest.minScore } },
-                ],
-            },
-        }),
-    ])
-
-    const ended = contest.endsAt <= new Date()
-
     return (
         <div className="space-y-6">
             <PageHeader title={`قرعه‌کشی: ${contest.title}`} />

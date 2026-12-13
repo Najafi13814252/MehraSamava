@@ -23,7 +23,7 @@ export default async function PaymentsTable({
     return (
         <>
             <ListFilters
-                action="/dashboard/payments"
+                action="/admin-panel/payments"
                 q={q}
                 status={status}
                 statuses={paymentStatuses}
@@ -39,14 +39,14 @@ export default async function PaymentsTable({
                     {
                         header: "کاربر",
                         cell: (p) => (
-                            <Link href={`/dashboard/users/${p.order.user.id}`} className="hover:text-primary duration-150">
+                            <Link href={`/admin-panel/users/${p.order.user.id}`} className="hover:text-primary duration-150">
                                 <p>{p.order.user.name}</p>
                                 <p dir="ltr" className="text-xs text-foreground-2 text-right">{p.order.user.mobile}</p>
                             </Link>
                         ),
                     },
                     { header: "کتاب", cell: (p) => p.order.items.map((i) => i.title).join("، ") },
-                    { header: "مبلغ", cell: (p) => `${fa(p.amount)} تومان` },
+                    { header: "مبلغ", cell: (p) => `${fa(p.amount / 10)} تومان` },
                     {
                         header: "وضعیت",
                         cell: (p) => (
@@ -70,7 +70,7 @@ export default async function PaymentsTable({
             <Pagination
                 page={page}
                 totalPages={totalPages}
-                basePath="/dashboard/payments"
+                basePath="/admin-panel/payments"
                 params={{ q, status }}
             />
         </>

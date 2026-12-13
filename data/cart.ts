@@ -4,6 +4,7 @@ import { getFinalPrice } from "@/lib/payment/pricing"
 
 // عمداً بدون "use cache": سبد خرید per-user و باید همیشه تازه باشد
 export async function getCartItems(userId: string) {
+    "use cache"
     const [rows, purchased] = await Promise.all([
         prisma.cartItem.findMany({
             where: { userId },

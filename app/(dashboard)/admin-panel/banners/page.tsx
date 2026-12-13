@@ -5,14 +5,26 @@ import PageHeader from "../../_components/page-header"
 import BannerForm from "./_components/banner-form"
 import Badge from "../../_components/badge"
 import BannerActions from "./_components/banner-actions"
+import { Suspense } from "react"
+import BannersSkeleton from "./_components/banner-skeleton"
 
-export default async function BannersPage() {
+export default function BannersPage() {
+    return (
+        <section className="space-y-6">
+            <PageHeader title="بنرها" description="مدیریت بنرهای صفحه‌ی اصلی" />
+            <Suspense fallback={<BannersSkeleton />}>
+                <BannerHandler />
+            </Suspense>
+        </section>
+    )
+}
+
+async function BannerHandler() {
     await requireAdmin()
     const banners = await prisma.banner.findMany({ orderBy: { position: "asc" } })
 
     return (
         <div className="space-y-6">
-            <PageHeader title="بنرها" description="مدیریت بنرهای صفحه‌ی اصلی" />
             <BannerForm />
 
             <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">

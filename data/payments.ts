@@ -13,6 +13,7 @@ export function parseStatus(v: string | undefined): Status | undefined {
 }
 
 export async function getPayments({ q, page, status }: { q: string; page: number; status?: Status }) {
+    "use cache: private"
     await requireAdmin()
 
     const where: Prisma.PaymentWhereInput = {

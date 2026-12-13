@@ -69,19 +69,21 @@ async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) 
                 </div>
 
                 {/* Audio */}
-                <Link href={`/library/${bookId}/listen`} className="flex items-center justify-between bg-gray-light rounded-lg p-2">
-                    <div className="flex items-center gap-x-2">
-                        <div className="bg-white p-1 rounded-full w-fit">
-                            <div className="bg-primary/15 w-fit rounded-full p-1.5">
-                                <HugeiconsIcon icon={Music02Icon} className="size-5 fill-primary text-primary" />
+                {isPurchased && (
+                    <Link href={`/library/${bookId}/listen`} className="flex items-center justify-between bg-gray-light rounded-lg p-2">
+                        <div className="flex items-center gap-x-2">
+                            <div className="bg-white p-1 rounded-full w-fit">
+                                <div className="bg-primary/15 w-fit rounded-full p-1.5">
+                                    <HugeiconsIcon icon={Music02Icon} className="size-5 fill-primary text-primary" />
+                                </div>
                             </div>
+
+                            <span>گوش دادن به کتاب صوتی</span>
                         </div>
 
-                        <span>گوش دادن به کتاب صوتی</span>
-                    </div>
-
-                    <HugeiconsIcon icon={ArrowLeft} className="size-5" />
-                </Link>
+                        <HugeiconsIcon icon={ArrowLeft} className="size-5" />
+                    </Link>
+                )}
 
                 {/* Contest */}
                 {isPurchased && (

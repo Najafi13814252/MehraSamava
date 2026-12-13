@@ -1,30 +1,32 @@
 import Link from "next/link"
-import { prisma } from "@/lib/prisma"
-import { requireAdmin } from "@/lib/auth/admin"
 import { Button } from "@/components/ui/button"
 import PageHeader from "../../_components/page-header"
 import DataTable from "../../_components/data-table"
 import Badge from "../../_components/badge"
 import ContestToggle from "./_components/contest-toggle"
+import { getContests } from "@/data/dashboard"
+import { Suspense } from "react"
+import ContestHandlerSkeleton from "./_components/contest-skeleton"
 
 export default async function ContestsPage() {
-    await requireAdmin()
-    const contests = await prisma.contest.findMany({
-        orderBy: { createdAt: "desc" },
-        include: {
-            book: { select: { title: true } },
-            prizes: { select: { quantity: true } },
-            _count: { select: { entries: true, winners: true } },
-        },
-    })
-    const now = new Date()
-
     return (
         <>
             <PageHeader
                 title="مسابقه و قرعه‌کشی"
                 action={<Link href="/admin-panel/contests/new"><Button>مسابقه جدید</Button></Link>}
             />
+            <Suspense fallback={<ContestHandlerSkeleton />}>
+                <ContestsHandler />
+            </Suspense>
+        </>
+    )
+}
+
+async function ContestsHandler() {
+    const {contests, now} = await getContests()
+    
+    return (
+        <>
             <DataTable
                 rows={contests}
                 columns={[
