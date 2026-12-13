@@ -111,7 +111,7 @@ export async function createSepToken({
 
 // آدرس صفحه واسط هدایت به پرداخت
 export function getSepPaymentUrl(paymentId: string) {
-    return `${getAppUrl()}/api/payments/sep/redirect?paymentId=${encodeURIComponent(paymentId)}`;
+    return `${getAppUrl()}/api/payments/redirect?paymentId=${encodeURIComponent(paymentId)}`;
 }
 
 // آدرس اصلی صفحه پرداخت

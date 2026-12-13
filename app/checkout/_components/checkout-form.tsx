@@ -7,7 +7,7 @@ import Link from "next/link"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/cn"
 
-type Method = "mehra" | "sep"
+type Method = "mehra" | "online"
 
 const methods: {
     id: Method
@@ -20,7 +20,7 @@ const methods: {
         description: "پرداخت آسان با مهرا",
     },
     {
-        id: "sep",
+        id: "online",
         title: "پرداخت آنلاین",
         description: "خرید از طریق کارت‌های بانکی",
     },
