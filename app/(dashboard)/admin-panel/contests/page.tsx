@@ -7,8 +7,10 @@ import ContestToggle from "./_components/contest-toggle"
 import { getContests } from "@/data/dashboard"
 import { Suspense } from "react"
 import ContestHandlerSkeleton from "./_components/contest-skeleton"
+import Pagination from "../../_components/pagination"
+import { parsePage, fa } from "@/lib/format"
 
-export default async function ContestsPage() {
+export default function ContestsPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
     return (
         <>
             <PageHeader
@@ -16,17 +18,20 @@ export default async function ContestsPage() {
                 action={<Link href="/admin-panel/contests/new"><Button>مسابقه جدید</Button></Link>}
             />
             <Suspense fallback={<ContestHandlerSkeleton />}>
-                <ContestsHandler />
+                <ContestsHandler searchParams={searchParams} />
             </Suspense>
         </>
     )
 }
 
-async function ContestsHandler() {
-    const {contests, now} = await getContests()
+async function ContestsHandler({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+    const sp = await searchParams
+    const page = parsePage(sp.page)
+    const { total, totalPages, contests, now } = await getContests({ page })
     
     return (
         <>
+            <p className="text-xs text-foreground-2 mb-2">{fa(total)} مسابقه</p>
             <DataTable
                 rows={contests}
                 columns={[
@@ -58,6 +63,7 @@ async function ContestsHandler() {
                     },
                 ]}
             />
+            <Pagination page={page} totalPages={totalPages} basePath="/admin-panel/contests" params={{}} />
         </>
     )
 }
