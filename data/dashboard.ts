@@ -2,11 +2,12 @@ import "server-only"
 
 import { prisma } from "@/lib/prisma"
 import { requireAdmin } from "@/lib/auth/admin"
+import { io } from "next/cache"
 
 const DAY = 24 * 60 * 60 * 1000
 
 export async function getStats() {
-    "use cache: private"
+    await io()
     await requireAdmin()
     const now = new Date()
 
@@ -38,7 +39,7 @@ export async function getStats() {
 }
 
 export async function getAttention() {
-    "use cache: private"
+    await io()
     await requireAdmin()
     const now = new Date()
 
@@ -64,7 +65,7 @@ export async function getAttention() {
 }
 
 export async function getSalesSeries(days = 14) {
-    "use cache: private"
+    await io()
     await requireAdmin()
 
     const since = new Date(Date.now() - days * DAY)
@@ -100,7 +101,7 @@ export async function getSalesSeries(days = 14) {
 }
 
 export async function getTopBooks() {
-    "use cache: private"
+
     await requireAdmin()
 
     const rows = await prisma.orderItem.groupBy({
@@ -123,7 +124,7 @@ export async function getTopBooks() {
 }
 
 export async function getRecentOrders() {
-    "use cache: private"
+
     await requireAdmin()
 
     return prisma.order.findMany({
@@ -138,7 +139,7 @@ export async function getRecentOrders() {
 }
 
 export async function getBooksInDashboard({ page }: { page: number }) {
-    "use cache: private"
+
     await requireAdmin()
     const PAGE_SIZE = 20
     const [total, books] = await Promise.all([
@@ -167,8 +168,8 @@ export async function getBooksInDashboard({ page }: { page: number }) {
 }
 
 export async function getContests({ page }: { page: number }) {
-    "use cache: private"
 
+    await io()
     await requireAdmin()
     const PAGE_SIZE = 20
     const now = new Date()
@@ -190,7 +191,7 @@ export async function getContests({ page }: { page: number }) {
 }
 
 export async function getEditedUser(id: string) {
-    "use cache: private"
+
 
     await requireAdmin()
     const book = await prisma.book.findUnique({
@@ -202,7 +203,7 @@ export async function getEditedUser(id: string) {
 }
 
 export async function getEditedContest(id: string) {
-    "use cache: private"
+
 
     await requireAdmin()
     const [contest, books, quizCount] = await Promise.all([
@@ -221,7 +222,7 @@ export async function getEditedContest(id: string) {
 }
 
 export async function getNewContest() {
-    "use cache: private"
+
 
     await requireAdmin()
     const books = await prisma.book.findMany({ select: { id: true, title: true }, orderBy: { createdAt: "desc" } })
@@ -230,9 +231,7 @@ export async function getNewContest() {
 }
 
 export async function getEntries(id: string) {
-    "use cache: private"
 
-    await requireAdmin()
     await requireAdmin()
     const contest = await prisma.contest.findUnique({ where: { id }, select: { title: true } })
 
@@ -247,7 +246,7 @@ export async function getEntries(id: string) {
 }
 
 export async function getDraw(id: string) {
-    "use cache: private"
+
 
     await requireAdmin()
     const contest = await prisma.contest.findUnique({

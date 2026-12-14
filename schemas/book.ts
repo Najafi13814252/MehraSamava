@@ -19,7 +19,7 @@ export const bookSchema = z.object({
     discount: z.number().int().min(0).max(100),
     period: z.number().int().min(1),
     isPublished: z.boolean(),
-    imageUrl: z.url("جلد کتاب آپلود نشده است"),
+    imageUrl: z.string().min(1, "جلد کتاب آپلود نشده است"),
     imageKey: z.string(),
     chapters: z.array(chapterSchema).min(1, "حداقل یک فصل لازم است").max(60),
 })
