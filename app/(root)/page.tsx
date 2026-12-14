@@ -1,9 +1,13 @@
 import Image from "next/image"
 import Link from "next/link"
+import { Suspense } from "react"
+import { connection } from "next/server"
 
 import { getActiveBanners } from "@/data/banner"
 
-export default async function Home() {
+async function Banners() {
+  await connection()
+
   const banners = await getActiveBanners()
 
   if (banners.length === 0) return null
@@ -45,5 +49,13 @@ export default async function Home() {
         )
       })}
     </section>
+  )
+}
+
+export default function Home() {
+  return (
+    <Suspense fallback={null}>
+      <Banners />
+    </Suspense>
   )
 }

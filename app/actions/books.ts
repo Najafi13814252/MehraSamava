@@ -4,8 +4,7 @@ import { revalidatePath, updateTag } from "next/cache"
 import { prisma } from "@/lib/prisma"
 import { requireAdmin } from "@/lib/auth/admin"
 import { bookSchema } from "@/schemas/book"
-
-const utapi = new UTApi()
+import { deleteUploads } from "@/lib/storage"
 
 export async function saveBook(input: unknown, bookId?: string) {
     await requireAdmin()
@@ -55,7 +54,7 @@ export async function saveBook(input: unknown, bookId?: string) {
     }
 
     // حذف فایل‌های بلااستفاده بعد از موفقیت تراکنش
-    if (keysToDelete.length) await utapi.deleteFiles(keysToDelete).catch(console.error)
+    if (keysToDelete.length) await deleteUploads(keysToDelete).catch(console.error)
 
     revalidatePath("/admin-panel/books")
     revalidatePath("/library")
@@ -82,9 +81,9 @@ export async function deleteBook(id: string) {
     if (!book) return { ok: true as const }
 
     await prisma.book.delete({ where: { id } })
-    await utapi
-        .deleteFiles([book.imageKey, ...book.chapters.map((c) => c.audioKey)].filter(Boolean))
-        .catch(console.error)
+    await deleteUploads(
+        [book.imageKey, ...book.chapters.map((c) => c.audioKey)]
+    ).catch(console.error)
 
     revalidatePath("/admin-panel/books")
     return { ok: true as const }

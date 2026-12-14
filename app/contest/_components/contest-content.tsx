@@ -1,7 +1,11 @@
+import { connection } from "next/server"
+
 import { getContestPageData } from "@/data/contest"
 import ContestTabs from "./contest-tabs"
 
 export default async function ContestContent() {
+    await connection()
+
     const {
         contest,
         entryMode,
