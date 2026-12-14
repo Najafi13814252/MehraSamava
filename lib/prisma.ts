@@ -1,19 +1,18 @@
-
 import "dotenv/config"
 import { PrismaPg } from "@prisma/adapter-pg"
 import { PrismaClient } from "../generated/prisma/client"
-
-const connectionString = process.env.DATABASE_URL
-
-if (!connectionString) {
-    throw new Error("DATABASE_URL is not defined")
-}
 
 const globalForPrisma = globalThis as unknown as {
     prisma: PrismaClient | undefined
 }
 
 function createPrismaClient() {
+    const connectionString = process.env.DATABASE_URL
+
+    if (!connectionString) {
+        throw new Error("DATABASE_URL is not defined")
+    }
+
     const adapter = new PrismaPg({
         connectionString,
         max: 5,
@@ -24,11 +23,21 @@ function createPrismaClient() {
     return new PrismaClient({ adapter })
 }
 
-const prisma =
-    globalForPrisma.prisma ?? createPrismaClient()
+function getPrismaClient() {
+    if (!globalForPrisma.prisma) {
+        globalForPrisma.prisma = createPrismaClient()
+    }
 
-if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.prisma = prisma
+    return globalForPrisma.prisma
 }
+
+const prisma = new Proxy({} as PrismaClient, {
+    get(_target, prop) {
+        const client = getPrismaClient()
+        const value = Reflect.get(client, prop)
+
+        return typeof value === "function" ? value.bind(client) : value
+    },
+})
 
 export { prisma }
