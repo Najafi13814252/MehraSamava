@@ -11,11 +11,6 @@ FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# Placeholder only: prisma7.config.ts reads this at generate time.
-# The image is built without a database; runtime values come from Kubernetes.
-ARG DATABASE_URL="postgresql://build:build@127.0.0.1:5432/build"
-ENV DATABASE_URL=$DATABASE_URL
-
 RUN npx prisma generate
 RUN npm run build
 
