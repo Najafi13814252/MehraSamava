@@ -137,44 +137,56 @@ export async function getRecentOrders() {
     })
 }
 
-export async function getBooksInDashboard() {
+export async function getBooksInDashboard({ page }: { page: number }) {
     "use cache: private"
     await requireAdmin()
-    const books = await prisma.book.findMany({
-        orderBy: { createdAt: "desc" },
-        include: {
-            _count: {
-                select: {
-                    chapters: true, orderItems: {
-                        where: {
-                            order: {
-                                status: 'PAID'
+    const PAGE_SIZE = 20
+    const [total, books] = await Promise.all([
+        prisma.book.count(),
+        prisma.book.findMany({
+            orderBy: { createdAt: "desc" },
+            skip: (page - 1) * PAGE_SIZE,
+            take: PAGE_SIZE,
+            include: {
+                _count: {
+                    select: {
+                        chapters: true, orderItems: {
+                            where: {
+                                order: {
+                                    status: "PAID"
+                                }
                             }
                         }
                     }
                 }
-            }
-        },
-    })
+            },
+        }),
+    ])
 
-    return books
+    return { total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)), books }
 }
 
-export async function getContests() {
+export async function getContests({ page }: { page: number }) {
     "use cache: private"
 
     await requireAdmin()
+    const PAGE_SIZE = 20
     const now = new Date()
-    const contests = await prisma.contest.findMany({
-        orderBy: { createdAt: "desc" },
-        include: {
-            book: { select: { title: true } },
-            prizes: { select: { quantity: true } },
-            _count: { select: { entries: true, winners: true } },
-        },
-    })
+    const [total, contests] = await Promise.all([
+        prisma.contest.count(),
+        prisma.contest.findMany({
+            orderBy: { createdAt: "desc" },
+            skip: (page - 1) * PAGE_SIZE,
+            take: PAGE_SIZE,
+            include: {
+                book: { select: { title: true } },
+                prizes: { select: { quantity: true } },
+                _count: { select: { entries: true, winners: true } },
+            },
+        }),
+    ])
 
-    return { contests, now }
+    return { total, totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)), contests, now }
 }
 
 export async function getEditedUser(id: string) {
