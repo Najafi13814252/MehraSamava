@@ -63,6 +63,7 @@ export async function POST(request: NextRequest) {
         }
 
         const code = generateOtp();
+        const codeHash = hashOtp(mobile, code);
 
         const expiresAt = new Date(
             Date.now() +
@@ -75,14 +76,14 @@ export async function POST(request: NextRequest) {
             create: {
                 mobile,
                 name: otpName,
-                codeHash: hashOtp(mobile, code),
+                codeHash,
                 expiresAt,
                 attempts: 0,
             },
 
             update: {
                 name: otpName,
-                codeHash: hashOtp(mobile, code),
+                codeHash,
                 expiresAt,
                 attempts: 0,
                 createdAt: new Date(),
@@ -94,7 +95,10 @@ export async function POST(request: NextRequest) {
             await sendOtpSms({ mobile, code });
         } catch (error) {
             await prisma.otp.deleteMany({
-                where: { mobile },
+                where: {
+                    mobile,
+                    codeHash,
+                },
             });
 
             console.error("SMS Error:", error);
