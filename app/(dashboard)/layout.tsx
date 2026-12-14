@@ -7,7 +7,7 @@ async function AdminShell({ children }: { children: ReactNode }) {
     return (
         <div className="min-h-screen bg-gray-low">
             <Sidebar adminName={admin.name} />
-            <main className="lg:mr-64 p-4 lg:p-8">{children}</main>
+            <main className="p-4 pt-20 lg:mr-64 lg:p-8 lg:pt-8">{children}</main>
         </div>
     )
 }
