@@ -119,6 +119,9 @@ export async function POST(request: NextRequest) {
                 throw new Error("OTP_ALREADY_USED");
             }
 
+            const adminPhone = process.env.ADMIN_PHONE_NUMBER;
+            const isAdmin = adminPhone === mobile;
+
 
             const user = await tx.user.upsert({
                 where: { mobile },
@@ -126,10 +129,11 @@ export async function POST(request: NextRequest) {
                 create: {
                     name: otp.name,
                     mobile,
+                    role: isAdmin ? "ADMIN" : "USER",
                 },
-
-                // نام کاربران قبلی نباید با ورود مجدد تغییر کند.
-                update: {},
+                update: isAdmin
+                    ? { role: "ADMIN" }
+                    : {},
             });
 
 

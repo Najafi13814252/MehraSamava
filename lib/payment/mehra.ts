@@ -93,7 +93,7 @@ export async function createMehraPayment({
             CallbackUrl: callbackUrl,
             Description: description.slice(0, 500),
             OrderId: orderId,
-            ...(mobile ? { Metadata: { Mobile: mobile } } : {}),
+            ...(mobile ? { Metadata: { Mobile: mobile, Email: "" } } : {}),
         }),
         cache: "no-store",
         signal: AbortSignal.timeout(15000),
