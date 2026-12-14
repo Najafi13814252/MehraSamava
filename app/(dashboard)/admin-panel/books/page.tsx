@@ -11,8 +11,10 @@ import BookRowActions from "./_components/book-row-actions"
 import { getBooksInDashboard } from "@/data/dashboard"
 import { Suspense } from "react"
 import BookHandlerSkeleton from "./_components/book-skeleton"
+import Pagination from "../../_components/pagination"
+import { parsePage, fa } from "@/lib/format"
 
-export default function BooksPage() {
+export default function BooksPage({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
     return (
         <>
             <PageHeader
@@ -21,15 +23,19 @@ export default function BooksPage() {
                 action={<Link href="/admin-panel/books/new"><Button>کتاب جدید</Button></Link>}
             />
             <Suspense fallback={<BookHandlerSkeleton />}>
-                <BookHandler />
+                <BookHandler searchParams={searchParams} />
             </Suspense>
         </>
     )
 }
 
-async function BookHandler() {
-    const books = await getBooksInDashboard()
+async function BookHandler({ searchParams }: { searchParams: Promise<{ page?: string }> }) {
+    const sp = await searchParams
+    const page = parsePage(sp.page)
+    const { total, totalPages, books } = await getBooksInDashboard({ page })
     return (
+        <>
+        <p className="text-xs text-foreground-2 mb-2">{fa(total)} کتاب</p>
         <DataTable
             rows={books}
             columns={[
@@ -58,5 +64,7 @@ async function BookHandler() {
                 { header: "", cell: (b) => <BookRowActions id={b.id} isPublished={b.isPublished} /> },
             ]}
         />
+        <Pagination page={page} totalPages={totalPages} basePath="/admin-panel/books" params={{}} />
+        </>
     )
 }
