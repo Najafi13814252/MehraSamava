@@ -8,6 +8,7 @@ import { Readable } from "node:stream"
 import { pipeline } from "node:stream/promises"
 
 export const UPLOAD_ROOT = path.resolve(
+    /*turbopackIgnore: true*/
     process.env.UPLOAD_DIR ?? path.join(process.cwd(), "uploads")
 )
 
@@ -84,12 +85,12 @@ export async function saveUpload(file: File, kind: UploadKind) {
         throw new UploadError("حجم فایل مجاز نیست.")
     }
 
-    const dir = path.join(UPLOAD_ROOT, kind)
+    const dir = path.join(/*turbopackIgnore: true*/ UPLOAD_ROOT, kind)
 
     await mkdir(dir, { recursive: true })
 
     const filename = `${randomUUID()}${ext}`
-    const fullPath = path.join(dir, filename)
+    const fullPath = path.join(/*turbopackIgnore: true*/ dir, filename)
 
     try {
         await pipeline(

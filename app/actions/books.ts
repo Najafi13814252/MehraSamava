@@ -54,7 +54,11 @@ export async function saveBook(input: unknown, bookId?: string) {
     }
 
     // حذف فایل‌های بلااستفاده بعد از موفقیت تراکنش
+<<<<<<< HEAD
     if (keysToDelete.length) await deleteUploads(keysToDelete)
+=======
+    if (keysToDelete.length) await deleteUploads(keysToDelete).catch(console.error)
+>>>>>>> 219ea496608b2f9ba92a8f5fadbfa0295f274be3
 
     revalidatePath("/admin-panel/books")
     revalidatePath("/library")
@@ -81,7 +85,13 @@ export async function deleteBook(id: string) {
     if (!book) return { ok: true as const }
 
     await prisma.book.delete({ where: { id } })
+<<<<<<< HEAD
     await deleteUploads([book.imageKey, ...book.chapters.map((c) => c.audioKey)])
+=======
+    await deleteUploads(
+        [book.imageKey, ...book.chapters.map((c) => c.audioKey)]
+    ).catch(console.error)
+>>>>>>> 219ea496608b2f9ba92a8f5fadbfa0295f274be3
 
     revalidatePath("/admin-panel/books")
     return { ok: true as const }

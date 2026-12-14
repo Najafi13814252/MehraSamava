@@ -51,6 +51,13 @@ interface VerifyResponse {
     code?: number;
     message?: string;
     errors?: unknown[] | null;
+    data?: {
+        code?: number;
+        message?: string;
+        refId?: number;
+        amount?: number;
+        cardPan?: string;
+    } | null;
 }
 
 // 1) درخواست پرداخت — amount بر حسب «ریال»
@@ -127,7 +134,14 @@ export async function verifyMehraPayment({
     refId: number;
 }) {
     if (isMockMode()) {
-        return { success: true, message: "mock", raw: null };
+        return {
+            success: true,
+            amount: undefined,
+            refId: undefined,
+            cardPan: undefined,
+            message: "mock",
+            raw: null,
+        };
     }
 
     const response = await fetch(`${BASE_URL}/api/Verify/request`, {
@@ -144,13 +158,23 @@ export async function verifyMehraPayment({
 
     const result = await readJson<VerifyResponse>(response);
 
+    const data = result?.data;
+
     const noErrors =
         result?.errors == null ||
         (Array.isArray(result.errors) && result.errors.length === 0);
 
+    const success =
+        response.ok &&
+        (data?.code === 100 || result?.code === 0) &&
+        noErrors;
+
     return {
-        success: response.ok && result?.code === 0 && noErrors,
-        message: result?.message,
+        success,
+        amount: data?.amount,
+        refId: data?.refId,
+        cardPan: data?.cardPan,
+        message: data?.message ?? result?.message,
         raw: result,
     };
 }

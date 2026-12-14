@@ -4,10 +4,14 @@ import {
     timingSafeEqual,
 } from "node:crypto";
 
-const OTP_SECRET = process.env.OTP_SECRET!;
+function getOtpSecret(): string {
+    const secret = process.env.OTP_SECRET;
 
-if (!OTP_SECRET) {
-    throw new Error("OTP_SECRET is not configured");
+    if (!secret) {
+        throw new Error("OTP_SECRET is not configured");
+    }
+
+    return secret;
 }
 
 export function generateOtp(): string {
@@ -18,7 +22,7 @@ export function hashOtp(
     mobile: string,
     code: string
 ): string {
-    return createHmac("sha256", OTP_SECRET)
+    return createHmac("sha256", getOtpSecret())
         .update(`${mobile}:${code}`)
         .digest("hex");
 }

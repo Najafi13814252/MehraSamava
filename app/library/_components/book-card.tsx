@@ -3,8 +3,11 @@ import { Circle } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 import Image from "next/image"
 import Link from "next/link"
+import { connection } from "next/server"
 
 async function BookCard() {
+    await connection()
+
     const books = await getBooks()
     return (
         <div className="px-4">
