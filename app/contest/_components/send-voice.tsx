@@ -4,6 +4,7 @@
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import { errorMessage } from "@/lib/ui-error"
 import { Mic01Icon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
 
@@ -50,11 +51,7 @@ export default function SendVoice({
             setMessage(data.message)
             setFile(null)
         } catch (e) {
-            setError(
-                e instanceof Error
-                    ? e.message
-                    : "خطا در ارسال فایل صوتی."
-            )
+            setError(errorMessage(e, "ارتباط برقرار نشد. فایل انتخاب‌شده حفظ شده است؛ دوباره تلاش کنید."))
         } finally {
             setUploading(false)
         }
@@ -62,7 +59,7 @@ export default function SendVoice({
 
     return (
         <div className="space-y-4">
-            <label className="flex flex-col items-center justify-center border-2 border-dashed border-primary rounded-lg py-4 cursor-pointer hover:bg-muted/50 transition">
+            <label className="flex flex-col items-center justify-center border-2 border-dashed border-primary rounded-lg focus-within:outline-2 focus-within:outline-primary py-4 cursor-pointer hover:bg-muted/50 transition">
                 <div className="flex items-center gap-x-2 text-primary">
                     <HugeiconsIcon
                         icon={Mic01Icon}
@@ -77,7 +74,7 @@ export default function SendVoice({
                 <input
                     type="file"
                     accept="audio/mpeg,audio/wav,audio/mp4,audio/x-m4a"
-                    className="hidden"
+                    className="sr-only"
                     disabled={uploading}
                     onChange={(e) => {
                         const selected =
@@ -91,6 +88,8 @@ export default function SendVoice({
                     }}
                 />
             </label>
+
+            <p className="text-xs leading-6 text-foreground-2">فرمت MP3، WAV یا M4A؛ حداکثر حجم ۲۰ مگابایت. پس از ثبت، امکان تغییر روش شرکت وجود ندارد.</p>
 
             {file && (
                 <div className="bg-muted rounded-lg p-3 space-y-1">
@@ -117,7 +116,7 @@ export default function SendVoice({
                 </p>
             )}
 
-            <div className="absolute bottom-4 right-0 w-full px-4">
+            <div className="mt-6 w-full">
                 <Button
                     className="w-full"
                     onClick={submit}

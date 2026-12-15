@@ -1,4 +1,5 @@
 import { getSalesSeries } from "@/data/dashboard"
+import EmptyState from "@/components/feedback/empty-state"
 
 export default async function SalesChart() {
     const series = await getSalesSeries(14)
@@ -15,7 +16,7 @@ export default async function SalesChart() {
                 </p>
             </div>
 
-            <div className="flex items-end gap-1.5 h-44">
+            {orders === 0 ? <EmptyState title="در این بازه خرید موفقی ثبت نشده است" description="نمودار پس از ثبت پرداخت موفق به‌روز می‌شود. پرداخت‌های در حال بررسی در بخش پرداخت‌ها قابل پیگیری هستند." href="/admin-panel/payments" action="مشاهده پرداخت‌ها" /> : <div className="flex items-end gap-1.5 h-44">
                 {series.map((d, i) => (
                     <div key={i} className="flex-1 h-full flex flex-col justify-end gap-1.5 min-w-0">
                         <div
@@ -26,7 +27,7 @@ export default async function SalesChart() {
                         <span className="text-[10px] text-foreground-2 text-center truncate">{d.label}</span>
                     </div>
                 ))}
-            </div>
+            </div>}
         </section>
     )
 }

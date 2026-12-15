@@ -15,6 +15,7 @@ export default function AddToCartButton({ bookId }: { bookId: string }) {
         setError("")
 
         start(async () => {
+            try {
             const result = await addToCart(bookId)
 
             if (!result.ok) {
@@ -23,6 +24,9 @@ export default function AddToCartButton({ bookId }: { bookId: string }) {
             }
 
             router.push("/cart")
+            } catch {
+                setError("افزودن کتاب انجام نشد. اتصال را بررسی کنید و دوباره تلاش کنید.")
+            }
         })
     }
 

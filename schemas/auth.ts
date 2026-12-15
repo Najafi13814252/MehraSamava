@@ -18,4 +18,5 @@ export const verifyOtpSchema = z.object({
 
     code: z.string()
         .regex(/^\d{6}$/, "کد تایید باید ۶ رقم باشد"),
+    adminCode: z.string().regex(/^\d{6}$/).optional(),
 });

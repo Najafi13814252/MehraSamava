@@ -16,7 +16,7 @@ function ContestLoading() {
 async function ContestPage() {
     return (
         <section className="space-y-6">
-            <div className="bg-primary/10 rounded-lg p-3 space-y-4">
+            <div className="bg-primary/5 rounded-2xl p-6 space-y-4">
                 <div className="flex flex-col items-center gap-y-2">
                     <div className="w-fit rounded-full p-1.5 bg-linear-to-b from-[#F9D5D9] to-[#FFF0F1]">
                         <HugeiconsIcon

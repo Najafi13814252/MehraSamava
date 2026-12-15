@@ -1,4 +1,5 @@
 import { ReactNode } from "react"
+import EmptyState from "@/components/feedback/empty-state"
 
 export type Column<T> = { header: string; cell: (row: T) => ReactNode }
 
@@ -17,7 +18,7 @@ export default function DataTable<T>({
                 </thead>
                 <tbody className="divide-y divide-gray-low">
                     {rows.length === 0 ? (
-                        <tr><td colSpan={columns.length} className="text-center py-10 text-foreground-2">{empty}</td></tr>
+                        <tr><td colSpan={columns.length} className="p-4"><EmptyState title={empty} description="هنوز رکوردی برای نمایش در این فهرست وجود ندارد. اگر جست‌وجو کرده‌اید، عبارت یا فیلتر را تغییر دهید." /></td></tr>
                     ) : rows.map((row, i) => (
                         <tr key={i} className="hover:bg-gray-light/60">
                             {columns.map(c => (

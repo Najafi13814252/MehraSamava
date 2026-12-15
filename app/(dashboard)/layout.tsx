@@ -1,3 +1,7 @@
+import { privateMetadata } from "@/lib/seo"
+
+export const metadata = privateMetadata("مدیریت باشگاه", "پنل مدیریت کتاب‌ها، کاربران و مسابقه‌های باشگاه کتاب صوتی مترو.")
+
 import { ReactNode, Suspense } from "react"
 import { requireAdmin } from "@/lib/auth/admin"
 import Sidebar from "./_components/sidebar"

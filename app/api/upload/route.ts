@@ -1,3 +1,5 @@
+import { assertSameOrigin, readForm, requestError } from "@/lib/security/request"
+import { limitRequest } from "@/lib/security/rate-limit"
 
 import { NextRequest, NextResponse } from "next/server"
 
@@ -25,30 +27,13 @@ export async function POST(request: NextRequest) {
         )
     }
 
-    const contentLength = Number(
-        request.headers.get("content-length") ?? 0
-    )
-
-    // حداکثر حجم فایل صوتی کتاب 300MB است.
-    // مقداری برای سربار multipart نیز در نظر گرفته شده است.
-    if (
-        contentLength > 301 * 1024 * 1024
-    ) {
-        return NextResponse.json(
-            { message: "حجم درخواست بیش از حد مجاز است." },
-            { status: 413 }
-        )
-    }
-
     let form: FormData
-
     try {
-        form = await request.formData()
-    } catch {
-        return NextResponse.json(
-            { message: "درخواست آپلود نامعتبر است." },
-            { status: 400 }
-        )
+        assertSameOrigin(request)
+        await limitRequest(request, "admin-upload", user.id, 10, 600_000)
+        form = await readForm(request, 301 * 1024 * 1024)
+    } catch (error) {
+        return requestError(error) ?? NextResponse.json({ message: "درخواست نامعتبر است." }, { status: 400 })
     }
 
     const file = form.get("file")

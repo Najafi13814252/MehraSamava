@@ -1,18 +1,22 @@
-FROM hub.hamdocker.ir/node:22-alpine AS base
-RUN apk add --no-cache libc6-compat openssl
+FROM hub.hamdocker.ir/node:22-alpine@sha256:2dcba0c1231f6aeb65339ab6c76a46f4c1e5f697de5a48243abdcbf50edbc498 AS base
+RUN apk add --no-cache libc6-compat openssl ffmpeg
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 
 FROM base AS deps
 COPY package.json package-lock.json ./
-RUN npm ci --registry=https://registry.npmmirror.com --no-audit --no-fund
+RUN npm ci --registry=https://registry.npmjs.org --no-audit --no-fund
 
 FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-RUN npx prisma generate
+# npm prebuild generates Prisma and runs lint, type checks and tests.
 RUN npm run build
+
+FROM base AS migrator-deps
+COPY deploy/migrator/package.json deploy/migrator/package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund --registry=https://registry.npmjs.org
 
 FROM base AS runner
 ENV NODE_ENV=production \
@@ -27,13 +31,12 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 COPY --from=builder --chown=nextjs:nodejs /app/generated ./generated
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/manage-admin.mjs /app/scripts/security-cleanup.mjs ./scripts/
 
 # Prisma CLI + schema + migrations so the entrypoint can run
 # `prisma migrate deploy` before the server starts.
-RUN mkdir -p /migrator \
-    && printf '%s\n' '{"name":"mehra-metro-migrator","private":true,"dependencies":{"prisma":"7.10.1","dotenv":"18.0.10"}}' > /migrator/package.json \
-    && cd /migrator \
-    && npm install --no-audit --no-fund --registry=https://registry.npmmirror.com
+COPY --from=migrator-deps --chown=nextjs:nodejs /app/node_modules /migrator/node_modules
+COPY --from=migrator-deps --chown=nextjs:nodejs /app/package.json /migrator/package.json
 
 COPY --from=builder --chown=nextjs:nodejs /app/prisma /migrator/prisma
 COPY --from=builder --chown=nextjs:nodejs /app/prisma7.config.ts /migrator/prisma7.config.ts
@@ -42,12 +45,13 @@ COPY --from=builder --chown=nextjs:nodejs /app/prisma7.config.ts /migrator/prism
 RUN printf '%s\n' \
     '#!/bin/sh' \
     'set -e' \
-    'if [ -n "$DATABASE_URL" ]; then' \
+    'if [ -n "$MIGRATION_DATABASE_URL" ]; then' \
     '  echo "[entrypoint] Applying database migrations..."' \
     '  (cd /migrator && ./node_modules/.bin/prisma migrate deploy)' \
     'else' \
-    '  echo "[entrypoint] DATABASE_URL is not set; skipping migrations."' \
+    '  echo "[entrypoint] Migration credential not supplied; apply migrations separately."' \
     'fi' \
+    'unset MIGRATION_DATABASE_URL ADMIN_DATABASE_URL' \
     'exec "$@"' \
     > /app/docker-entrypoint.sh \
     && chmod +x /app/docker-entrypoint.sh \

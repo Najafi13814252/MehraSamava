@@ -3,6 +3,8 @@
 import { useState } from "react"
 
 import { Button } from "@/components/ui/button"
+import EmptyState from "@/components/feedback/empty-state"
+import { errorMessage } from "@/lib/ui-error"
 
 type Question = {
     id: string
@@ -66,11 +68,7 @@ export default function SendQuestions({
 
             setSuccess(true)
         } catch (e) {
-            setError(
-                e instanceof Error
-                    ? e.message
-                    : "خطا در ثبت پاسخ‌ها."
-            )
+            setError(errorMessage(e, "ارتباط برقرار نشد. پاسخ‌های شما حفظ شده‌اند؛ دوباره تلاش کنید."))
         } finally {
             setLoading(false)
         }
@@ -78,7 +76,7 @@ export default function SendQuestions({
 
     if (success) {
         return (
-            <div className="rounded-lg bg-green-50 border border-green-200 p-5 text-center space-y-2">
+            <div role="status" className="rounded-lg bg-green-50 border border-green-200 p-5 text-center space-y-2">
                 <p className="font-bold text-green-700">
                     پاسخ‌های شما با موفقیت ثبت شد.
                 </p>
@@ -89,6 +87,8 @@ export default function SendQuestions({
             </div>
         )
     }
+
+    if (questions.length === 0) return <EmptyState title="سؤال‌های این دوره هنوز آماده نیستند" description="می‌توانید از زبانهٔ ارسال صوت استفاده کنید یا پس از انتشار سؤال‌ها به این بخش برگردید." />
 
     return (
         <div className="space-y-6">
@@ -101,7 +101,7 @@ export default function SendQuestions({
                         {index + 1}. {question.text}
                     </p>
 
-                    <div className="grid grid-cols-2 gap-2">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                         {question.options.map((option, optionIndex) => {
                             const selected =
                                 answers[question.id] === optionIndex
@@ -144,7 +144,7 @@ export default function SendQuestions({
                 </p>
             )}
 
-            <div className="absolute bottom-0 right-0 p-4 w-full">
+            <div className="mt-6 w-full">
                 <Button
                     className="w-full"
                     type="button"

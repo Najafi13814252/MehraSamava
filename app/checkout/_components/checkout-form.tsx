@@ -6,6 +6,7 @@ import Link from "next/link"
 
 import { Button, buttonVariants } from "@/components/ui/button"
 import { cn } from "@/lib/cn"
+import { errorMessage } from "@/lib/ui-error"
 
 type Method = "mehra" | "online"
 
@@ -57,9 +58,7 @@ function CheckoutForm() {
             window.location.assign(result.paymentUrl)
         } catch (err) {
             setError(
-                err instanceof Error
-                    ? err.message
-                    : "خطا در پرداخت"
+                errorMessage(err, "ارتباط با سرویس پرداخت برقرار نشد. اتصال را بررسی و دوباره تلاش کنید.")
             )
             setLoading(false)
         }
@@ -126,13 +125,13 @@ function CheckoutForm() {
                 )}
             </section>
 
-            <div className="fixed inset-x-0 bottom-0 flex gap-x-3 border-t border-gray-middle bg-white p-4">
+            <div className="transaction-actions">
                 <Button
                     onClick={handleConfirm}
                     disabled={!method || loading}
                     className="flex-1 py-3 disabled:opacity-50"
                 >
-                    {loading ? "در حال انتقال..." : "تأیید"}
+                    {loading ? "در حال انتقال..." : "پرداخت و دریافت کتاب"}
                 </Button>
 
                 <Link
@@ -144,7 +143,7 @@ function CheckoutForm() {
                         loading && "pointer-events-none opacity-50"
                     )}
                 >
-                    لغو
+                    بازگشت به سبد
                 </Link>
             </div>
         </>

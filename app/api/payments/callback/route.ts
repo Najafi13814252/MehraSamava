@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getMerchantId, verifyMehraPayment } from "@/lib/payment/mehra";
 import { handleSepCallback } from "@/lib/payment/sep-callback";
+import { readForm, requestError } from "@/lib/security/request";
+import { limitRequest } from "@/lib/security/rate-limit";
 
 interface CallbackInfo {
     authority: string;
@@ -52,52 +54,15 @@ function parseGet(request: NextRequest): CallbackInfo | null {
     };
 }
 
-// حالت CallBackPostFlag = true
-async function parsePost(request: NextRequest): Promise<CallbackInfo | null> {
-    const form = await request.formData();
-    const payload = form.get("payload");
-
-    if (typeof payload !== "string") return null;
-
-    let parsed: {
-        ReturnMessage?: { Status?: string };
-        Data?: {
-            Authority?: string;
-            MerchantId?: string;
-            OrderId?: string;
-            RefId?: number | string;
-            Status?: string;
-        };
-    };
-
-    try {
-        parsed = JSON.parse(payload);
-    } catch {
-        return null;
-    }
-
-    const data = parsed.Data;
-
-    if (!data?.Authority || !data.MerchantId) return null;
-
-    return {
-        authority: data.Authority,
-        merchantId: data.MerchantId,
-        orderId: data.OrderId,
-        refId: toRefId(data.RefId),
-        status: parsed.ReturnMessage?.Status ?? data.Status,
-    };
-}
-
 async function markUnknown(paymentId: string, message: string) {
     await prisma.payment.updateMany({
-        where: { id: paymentId, status: { in: ["PENDING", "UNKNOWN"] } },
+        where: { id: paymentId, status: { in: ["PENDING", "UNKNOWN", "FAILED"] } },
         data: { status: "UNKNOWN", gatewayMessage: message.slice(0, 2000) },
     });
 }
 
 async function handleCallback(callback: CallbackInfo | null) {
-    if (!callback) return resultRedirect("failed");
+    if (!callback || callback.authority.length > 512 || callback.merchantId.length > 200 || (callback.orderId?.length ?? 0) > 128) return resultRedirect("failed");
 
     const { authority, merchantId, orderId, refId, status } = callback;
 
@@ -107,7 +72,7 @@ async function handleCallback(callback: CallbackInfo | null) {
 
     const payment = await prisma.payment.findUnique({ where: { authority } });
 
-    if (!payment) return resultRedirect("failed");
+    if (!payment || payment.provider !== "MEHRA") return resultRedirect("failed");
 
     if (orderId && orderId !== payment.orderId) {
         return resultRedirect("failed");
@@ -118,69 +83,33 @@ async function handleCallback(callback: CallbackInfo | null) {
         return resultRedirect("success", payment.orderId);
     }
 
-    // انصراف کاربر / اتمام زمان ۱۰ دقیقه‌ای
-    if (status === "108") {
-        await prisma.$transaction(async (tx) => {
-            const updated = await tx.payment.updateMany({
-                where: { id: payment.id, status: "PENDING" },
-                data: {
-                    status: "FAILED",
-                    gatewayCode: 108,
-                    gatewayMessage: "Cancelled by user",
-                },
-            });
-
-            if (updated.count === 1) {
-                await tx.order.updateMany({
-                    where: { id: payment.orderId, status: "PENDING" },
-                    data: { status: "CANCELLED" },
-                });
-            }
-        });
-
-        return resultRedirect("cancelled", payment.orderId);
-    }
-
-    if (payment.status === "FAILED") {
-        return resultRedirect("failed", payment.orderId);
-    }
+    // A browser callback is not an authenticated cancellation from the bank.
+    // Keep the payment recoverable until a server-to-server verification succeeds.
+    if (status === "108") return resultRedirect("pending", payment.orderId);
 
     // وضعیت ناشناخته از طرف درگاه
     if ((status && status !== "0") || refId <= 0) {
-        console.error("Unexpected Mehra callback:", callback);
+        console.error("Unexpected Mehra callback status");
         return resultRedirect("pending", payment.orderId);
-    }
-
-    // RefId را قبل از Verify ذخیره می‌کنیم تا اگر Verify نامعلوم ماند، قابل پیگیری باشد
-    if (payment.refId !== null && payment.refId !== BigInt(refId)) {
-        return resultRedirect("failed", payment.orderId);
-    }
-
-    try {
-        await prisma.payment.update({
-            where: { id: payment.id },
-            data: { refId: BigInt(refId) },
-        });
-    } catch {
-        // RefId تکراری (متعلق به پرداخت دیگر)
-        return resultRedirect("failed", payment.orderId);
     }
 
     let verification;
 
     try {
-        verification = await verifyMehraPayment({ authority, refId });
+        verification = await verifyMehraPayment({ authority, refId, expectedAmount: payment.amount });
     } catch (error) {
         console.error("Mehra verify error:", error);
         await markUnknown(payment.id, "Verify request failed");
+        await prisma.payment.updateMany({ where: { id: payment.id, status: { in: ["PENDING", "UNKNOWN", "FAILED"] } }, data: { candidateRef: String(refId) } });
         return resultRedirect("pending", payment.orderId);
     }
 
-    if (!verification.success) {
+    if (!verification.success || verification.amount !== payment.amount || verification.refId !== refId) {
         await markUnknown(
             payment.id,
-            JSON.stringify(verification.raw ?? verification.message ?? "")
+            "Gateway verification was rejected or did not match the payment"
         );
+        await prisma.payment.updateMany({ where: { id: payment.id, status: { in: ["PENDING", "UNKNOWN", "FAILED"] } }, data: { candidateRef: String(refId) } });
         return resultRedirect("pending", payment.orderId);
     }
 
@@ -189,9 +118,11 @@ async function handleCallback(callback: CallbackInfo | null) {
         const paidAt = new Date();
 
         const updated = await tx.payment.updateMany({
-            where: { id: payment.id, status: { in: ["PENDING", "UNKNOWN"] } },
+            where: { id: payment.id, status: { in: ["PENDING", "UNKNOWN", "FAILED"] } },
             data: {
                 status: "PAID",
+                refId: BigInt(refId),
+                candidateRef: null,
                 gatewayCode: 100,
                 gatewayMessage: "Verified",
                 paidAt,
@@ -229,8 +160,7 @@ async function handleSepGet(request: NextRequest) {
     );
 }
 
-async function handleSepPost(request: NextRequest) {
-    const form = await request.formData();
+async function handleSepPost(form: FormData) {
 
     const result = await handleSepCallback({
         Token: String(form.get("Token") ?? ""),
@@ -251,12 +181,17 @@ async function handleSepPost(request: NextRequest) {
 
 export async function GET(request: NextRequest) {
     try {
+        if (request.url.length > 8192) return new NextResponse(null, { status: 414 });
+        const key = request.nextUrl.searchParams.get("Token") ?? pick(request.nextUrl.searchParams, "Authority");
+        if (key && key.length <= 512) await limitRequest(request, "bank-callback", key, 20);
         if (request.nextUrl.searchParams.has("Token")) {
             return await handleSepGet(request);
         }
 
         return await handleCallback(parseGet(request));
     } catch (error) {
+        const response = requestError(error);
+        if (response) return response;
         console.error("Payment GET callback:", error);
         return resultRedirect("pending");
     }
@@ -264,26 +199,30 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
     try {
-        const contentType =
-            request.headers.get("content-type") ?? "";
-
-        if (
-            contentType.includes("application/x-www-form-urlencoded") ||
-            contentType.includes("multipart/form-data")
-        ) {
-            const form = await request.clone().formData();
-
-            if (form.has("Token")) {
-                return await handleSepPost(request);
-            }
+        const form = await readForm(request, 16 * 1024);
+        if (form.has("Token")) {
+            const token = form.get("Token");
+            if (typeof token !== "string" || token.length > 512) return resultRedirect("failed");
+            await limitRequest(request, "bank-callback", token, 20);
+            return await handleSepPost(form);
         }
-
-        return await handleCallback(await parsePost(request));
+        // Parse the already bounded form once; never clone and buffer the body twice.
+        const payload = form.get("payload");
+        if (typeof payload !== "string") return resultRedirect("failed");
+        const parsed: unknown = JSON.parse(payload);
+        if (!parsed || typeof parsed !== "object") return resultRedirect("failed");
+        const value = parsed as { Data?: Record<string, unknown>; ReturnMessage?: { Status?: unknown } };
+        const data = value.Data;
+        if (!data || typeof data.Authority !== "string" || typeof data.MerchantId !== "string") return resultRedirect("failed");
+        if (data.Authority.length > 512) return resultRedirect("failed");
+        await limitRequest(request, "bank-callback", data.Authority, 20);
+        return await handleCallback({ authority: data.Authority, merchantId: data.MerchantId,
+            orderId: typeof data.OrderId === "string" ? data.OrderId : undefined,
+            refId: toRefId(data.RefId), status: typeof value.ReturnMessage?.Status === "string" ? value.ReturnMessage.Status : typeof data.Status === "string" ? data.Status : undefined });
     } catch (error) {
-        console.error("Payment POST callback:", error);
+        const response = requestError(error);
+        if (response) return response;
+        console.error("Payment POST callback failed");
         return resultRedirect("pending");
     }
 }
-
-
-

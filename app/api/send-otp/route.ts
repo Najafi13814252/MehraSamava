@@ -5,10 +5,12 @@ import { prisma } from "@/lib/prisma";
 import { generateOtp, hashOtp } from "@/lib/auth/otp";
 import { sendOtpSchema } from "@/schemas/auth";
 import { sendOtpSms } from "@/lib/sms";
+import { readJson, requestError } from "@/lib/security/request";
+import { limitOtpSend } from "@/lib/security/rate-limit";
 
 export async function POST(request: NextRequest) {
     try {
-        const body = await request.json();
+        const body = await readJson(request);
         const validation = sendOtpSchema.safeParse(body);
 
         if (!validation.success) {
@@ -23,6 +25,10 @@ export async function POST(request: NextRequest) {
         }
 
         const { name, mobile } = validation.data;
+        if (!name || name.trim().length < 2) {
+            return NextResponse.json({ success: false, message: "لطفاً نام خود را وارد کنید." }, { status: 400 });
+        }
+        await limitOtpSend(request, mobile);
 
         // بررسی وجود کاربر در دیتابیس
         const existingUser = await prisma.user.findUnique({
@@ -44,25 +50,11 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        // محدودیت ارسال مجدد: ۶۰ ثانیه
-        const existingOtp = await prisma.otp.findUnique({
-            where: { mobile },
-        });
-
-        if (
-            existingOtp &&
-            Date.now() - existingOtp.createdAt.getTime() < 60 * 1000
-        ) {
-            return NextResponse.json(
-                {
-                    success: false,
-                    message: "لطفاً یک دقیقه دیگر تلاش کنید",
-                },
-                { status: 429 }
-            );
-        }
-
-        const code = generateOtp();
+        // Fixed codes are only permitted in the development sandbox.
+        const isSandbox =
+            process.env.SMS_MODE === "sandbox" &&
+            process.env.NODE_ENV === "development";
+        const code = isSandbox ? "123456" : generateOtp();
         const codeHash = hashOtp(mobile, code);
 
         const expiresAt = new Date(
@@ -92,7 +84,9 @@ export async function POST(request: NextRequest) {
 
         // ارسال پیامک
         try {
-            await sendOtpSms({ mobile, code });
+            if (!isSandbox) {
+                await sendOtpSms({ mobile, code });
+            }
         } catch (error) {
             await prisma.otp.deleteMany({
                 where: {
@@ -122,15 +116,14 @@ export async function POST(request: NextRequest) {
         };
 
         // فقط در محیط توسعه و حالت Sandbox
-        if (
-            process.env.SMS_MODE === "sandbox" &&
-            process.env.NODE_ENV === "development"
-        ) {
+        if (isSandbox) {
             response.debugOtp = code;
         }
 
         return NextResponse.json(response);
     } catch (error) {
+        const response = requestError(error);
+        if (response) return response;
         console.error("Send OTP Error:", error);
 
         return NextResponse.json(

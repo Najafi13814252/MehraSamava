@@ -7,6 +7,7 @@ import Badge from "../../_components/badge"
 import BannerActions from "./_components/banner-actions"
 import { Suspense } from "react"
 import BannersSkeleton from "./_components/banner-skeleton"
+import EmptyState from "@/components/feedback/empty-state"
 
 export default function BannersPage() {
     return (
@@ -26,6 +27,7 @@ async function BannerHandler() {
     return (
         <div className="space-y-6">
             <BannerForm />
+            {!banners.length && <EmptyState title="هنوز بنری ساخته نشده است" description="از فرم بالا اولین بنر را بسازید. صفحهٔ اصلی بدون بنر هم معرفی باشگاه و کتاب‌ها را نمایش می‌دهد." />}
 
             <div className="grid md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {banners.map((b) => (

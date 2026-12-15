@@ -8,6 +8,7 @@ import {
 import { cookies } from "next/headers";
 
 import { prisma } from "@/lib/prisma";
+import { adminAuthVersion } from "@/lib/auth/admin-security";
 
 const SESSION_COOKIE = "auth_session";
 
@@ -57,6 +58,11 @@ export async function getCurrentUser() {
 
     if (!token) return null;
 
+    return getUserForSessionToken(token);
+}
+
+export async function getUserForSessionToken(token: string) {
+    if (!/^[a-f0-9]{64}$/.test(token)) return null;
     const session = await prisma.session.findUnique({
         where: {
             tokenHash: hashSessionToken(token),
@@ -71,7 +77,14 @@ export async function getCurrentUser() {
         return null;
     }
 
-    return session.user;
+    if (session.user.role === "ADMIN") {
+        const version = adminAuthVersion(session.user.mobile);
+        if (!version || session.adminAuthVersion !== version) return null;
+    }
+
+    // Never serialize internal authentication fields into a Client Component.
+    const { id, name, mobile, role, createdAt, updatedAt } = session.user;
+    return { id, name, mobile, role, createdAt, updatedAt };
 }
 
 export async function deleteSession() {

@@ -60,7 +60,7 @@ export async function saveContest(input: unknown, contestId?: string) {
                     prisma.question.deleteMany({ where: { contestId, id: { notIn: keepQuestionIds } } }),
                     ...questions.map(({ id, ...q }, i) =>
                         id
-                            ? prisma.question.update({ where: { id }, data: { ...q, position: i + 1 } })
+                            ? prisma.question.update({ where: { id, contestId }, data: { ...q, position: i + 1 } })
                             : prisma.question.create({ data: { ...q, contestId, position: i + 1 } })
                     ),
                 ]),
@@ -68,7 +68,7 @@ export async function saveContest(input: unknown, contestId?: string) {
             prisma.prize.deleteMany({ where: { contestId, id: { notIn: keepPrizeIds } } }),
             ...prizes.map(({ id, ...p }, i) =>
                 id
-                    ? prisma.prize.update({ where: { id }, data: { ...p, position: i + 1 } })
+                    ? prisma.prize.update({ where: { id, contestId }, data: { ...p, position: i + 1 } })
                     : prisma.prize.create({ data: { ...p, contestId, position: i + 1 } })
             ),
         ])

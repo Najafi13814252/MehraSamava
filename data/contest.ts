@@ -24,6 +24,10 @@ async function getCachedActiveContests() {
             description: true,
             startsAt: true,
             endsAt: true,
+            bookId: true,
+            minScore: true,
+            book: { select: { title: true } },
+            prizes: { select: { title: true, quantity: true }, orderBy: { position: "asc" } },
             questions: {
                 orderBy: {
                     position: "asc",

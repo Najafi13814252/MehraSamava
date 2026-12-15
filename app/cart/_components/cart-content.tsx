@@ -3,23 +3,21 @@ import Link from "next/link"
 import { redirect } from "next/navigation"
 import { getCurrentUser } from "@/lib/auth/session"
 import { getCartItems } from "@/data/cart"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
+import EmptyState from "@/components/feedback/empty-state"
 import RemoveButton from "./remove-button"
 
 const fa = (n: number) => n.toLocaleString("fa-IR")
 
 export default async function CartContent() {
     const user = await getCurrentUser()
-    if (!user) redirect("/")
+    if (!user) redirect("/login?next=%2Fcart")
 
     const { items, total } = await getCartItems(user.id)
 
     if (items.length === 0) {
         return (
-            <div className="space-y-4 py-10 text-center">
-                <p className="text-sm text-foreground-2">سبد خرید شما خالی است.</p>
-                <Link href="/library" className="text-primary text-sm">مشاهده کتاب‌ها</Link>
-            </div>
+            <EmptyState title="سبد خرید شما خالی است" description="برای شروع، یک کتاب انتخاب کنید. کتاب‌های قبلی شما در کتابخانه من باقی می‌مانند." href="/library" action="مشاهده کتاب‌ها" />
         )
     }
 
@@ -48,12 +46,10 @@ export default async function CartContent() {
                 <span className="font-bold">{fa(total)} تومان</span>
             </div>
 
-            <div className="absolute bottom-0 right-0 w-full p-4">
-                <Button size="lg" className="w-full py-3 text-center">
-                    <Link href="/checkout">
+            <div className="transaction-actions mt-6">
+                    <Link href="/checkout" className={buttonVariants({size: "lg", className:"w-full text-center"})}>
                         انتخاب روش پرداخت
                     </Link>
-                </Button>
             </div>
         </>
     )

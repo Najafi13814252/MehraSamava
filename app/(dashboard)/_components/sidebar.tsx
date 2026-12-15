@@ -25,22 +25,20 @@ const items = [
 
 export default function Sidebar({ adminName }: { adminName: string }) {
   const pathname = usePathname()
-  const [mobileOpen, setMobileOpen] = useState(false)
-
-  useEffect(() => {
-    setMobileOpen(false)
-  }, [pathname])
+  const [mobileMenu, setMobileMenu] = useState({ pathname, open: false })
+  const mobileOpen = mobileMenu.pathname === pathname && mobileMenu.open
+  const setMobileOpen = (open: boolean) => setMobileMenu({ pathname, open })
 
   useEffect(() => {
     if (!mobileOpen) return
 
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMobileOpen(false)
+      if (event.key === "Escape") setMobileMenu({ pathname, open: false })
     }
 
     document.addEventListener("keydown", closeOnEscape)
     return () => document.removeEventListener("keydown", closeOnEscape)
-  }, [mobileOpen])
+  }, [mobileOpen, pathname])
 
   const renderNavigation = () => (
     <nav className="flex-1 overflow-y-auto p-3 space-y-1">

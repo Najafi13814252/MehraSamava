@@ -1,6 +1,7 @@
 import Image from "next/image"
 import Link from "next/link"
 import { getTopBooks } from "@/data/dashboard"
+import EmptyState from "@/components/feedback/empty-state"
 
 export default async function TopBooks() {
     const books = await getTopBooks()
@@ -10,12 +11,12 @@ export default async function TopBooks() {
             <h2 className="font-bold text-sm mb-3">پرفروش‌ترین کتاب‌ها</h2>
 
             {books.length === 0 ? (
-                <p className="text-sm text-foreground-2">هنوز فروشی ثبت نشده است.</p>
+                <EmptyState title="هنوز فروشی ثبت نشده است" description="پس از اولین خرید موفق، پرفروش‌ترین کتاب‌ها اینجا نمایش داده می‌شوند." href="/admin-panel/books" action="مدیریت کتاب‌ها" />
             ) : (
                 <ul className="space-y-3">
                     {books.map((b, i) => (
                         <li key={b.id}>
-                            <Link href={`/dashboard/books/${b.id}`} className="flex items-center gap-x-3 hover:text-primary duration-150">
+                            <Link href={`/admin-panel/books/${b.id}`} className="flex items-center gap-x-3 hover:text-primary duration-150">
                                 <span className="w-4 text-xs text-foreground-2">{(i + 1).toLocaleString("fa-IR")}</span>
                                 <div className="relative size-10 shrink-0">
                                     <Image src={b.imageUrl} alt="" fill className="rounded-md object-cover" />

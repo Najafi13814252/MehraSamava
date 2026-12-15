@@ -1,8 +1,9 @@
 "use client"
 
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useRouter } from "next/navigation"
 import { AudioPlayer } from "./audio-player"
+import { parseProgress, readProgress, saveProgress } from "@/lib/listening-progress"
 
 export type PlayerChapter = {
     id: string
@@ -15,6 +16,8 @@ type Props = {
     chapters: PlayerChapter[]
     initialIndex?: number
     initialAutoPlay?: boolean
+    userId?: string
+    bookTitle?: string
 }
 
 export function ChapterPlayer({
@@ -22,12 +25,16 @@ export function ChapterPlayer({
     chapters,
     initialIndex = 0,
     initialAutoPlay = false,
+    userId,
+    bookTitle,
 }: Props) {
     const router = useRouter()
     const [index, setIndex] = useState(initialIndex)
     const [autoPlay, setAutoPlay] = useState(initialAutoPlay)
 
     const current = chapters[index]
+    const lastSaved = useRef(-1)
+    const saved = userId ? parseProgress(readProgress(userId)) : null
 
     function handleEnded() {
         if (index >= chapters.length - 1) return
@@ -47,9 +54,16 @@ export function ChapterPlayer({
             </span>
 
             <AudioPlayer
+                key={current.id}
                 audioUrl={`/api/chapters/${current.id}/stream`}
                 autoPlay={autoPlay}
                 onEnded={handleEnded}
+                initialTime={saved?.bookId === bookId && saved.chapterId === current.id ? saved.time : 0}
+                onProgress={time => {
+                    if (!userId || !bookTitle || !Number.isFinite(time) || Math.abs(time - lastSaved.current) < 5) return
+                    lastSaved.current = time
+                    saveProgress(userId, { bookId, title: bookTitle, chapterId: current.id, chapterTitle: current.title, time, updatedAt: Date.now() })
+                }}
                 onPlaylistClick={() =>
                     router.push(`/library/${bookId}/chapters?current=${current.id}`)
                 }

@@ -41,7 +41,7 @@ export async function fileResponse(
             end = info.size - 1;
         }
 
-        if (start > end || start >= info.size) {
+        if (!Number.isSafeInteger(start) || !Number.isSafeInteger(end) || start < 0 || end < 0 || start > end || start >= info.size) {
             return new NextResponse(null, {
                 status: 416,
                 headers: { "Content-Range": `bytes */${info.size}` },

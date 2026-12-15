@@ -47,7 +47,7 @@ export async function saveBook(input: unknown, bookId?: string) {
             prisma.chapter.deleteMany({ where: { bookId, id: { notIn: keepIds } } }),
             ...chapters.map(({ id, ...c }, i) =>
                 id
-                    ? prisma.chapter.update({ where: { id }, data: { ...c, position: i + 1 } })
+                    ? prisma.chapter.update({ where: { id, bookId }, data: { ...c, position: i + 1 } })
                     : prisma.chapter.create({ data: { ...c, bookId, position: i + 1 } })
             ),
         ])
@@ -60,13 +60,17 @@ export async function saveBook(input: unknown, bookId?: string) {
 
     revalidatePath("/admin-panel/books")
     revalidatePath("/library")
-    if (bookId) updateTag(`chapters:${bookId}`)
+    if (bookId) {
+        updateTag(`chapters:${bookId}`)
+        updateTag(`book:${bookId}`)
+    }
     return { ok: true as const }
 }
 
 export async function togglePublish(id: string, isPublished: boolean) {
     await requireAdmin()
     await prisma.book.update({ where: { id }, data: { isPublished } })
+    updateTag(`book:${id}`)
     revalidatePath("/admin-panel/books")
     revalidatePath("/library")
 }
@@ -83,6 +87,7 @@ export async function deleteBook(id: string) {
     if (!book) return { ok: true as const }
 
     await prisma.book.delete({ where: { id } })
+    updateTag(`book:${id}`)
     await deleteUploads([book.imageKey, ...book.chapters.map((c) => c.audioKey)])
 
     revalidatePath("/admin-panel/books")

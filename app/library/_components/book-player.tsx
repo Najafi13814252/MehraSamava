@@ -6,8 +6,9 @@ import { HugeiconsIcon } from "@hugeicons/react"
 import Image from "next/image"
 import Link from "next/link"
 import { notFound, redirect } from "next/navigation"
-import { Button } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { ChapterPlayer } from "./chapter-player"
+import EmptyState from "@/components/feedback/empty-state"
 
 async function BookPlayer({
   params,
@@ -34,7 +35,7 @@ async function BookPlayer({
   if (!canListen) redirect(`/library/${bookId}`)
 
   return (
-    <section className="absolute top-0 bg-white w-full">
+    <section className="mx-auto w-full max-w-3xl rounded-2xl border border-gray-middle bg-white pb-6">
       <a href={`/library/${bookId}`} className="flex items-center gap-x-2 p-3 font-medium text-sm border-b border-gray-middle">
         <HugeiconsIcon icon={ArrowRight02Icon} className="size-5" />
         {audioBook.title}
@@ -51,9 +52,11 @@ async function BookPlayer({
             chapters={chapters}
             initialIndex={initialIndex}
             initialAutoPlay={Boolean(chapterId)}
+            userId={user.id}
+            bookTitle={audioBook.title}
           />
         ) : (
-          <p className="text-sm text-foreground-2">برای این کتاب هنوز فصلی ثبت نشده است.</p>
+          <EmptyState title="فصل‌های این کتاب هنوز آماده نیستند" description="کتاب در کتابخانهٔ شما باقی می‌ماند. پس از انتشار فصل‌ها می‌توانید از همین صفحه گوش بدهید." href={`/library/${bookId}`} action="بازگشت به معرفی کتاب" />
         )}
 
         {/* Contest */}
@@ -64,9 +67,9 @@ async function BookPlayer({
             </div>
             <span className="font-bold">مسابقه کتاب صوتی!</span>
           </div>
-          <p className="text-sm text-foreground-2">اگه از تجریش تا دروازه دولت کتاب گوش بدی… هر رفت‌وآمد فرصت شنیدن بخشی از کتابه. بعد از شنیدن، برداشتت رو بفرست یا به ۲۰ سؤال چهارگزینه‌ای جواب بده.</p>
-          <Link href="/contest">
-            <Button>شرکت در مسابقه</Button>
+          <p className="text-sm leading-7 text-foreground-2">بعد از شنیدن، شرایط و مهلت مسابقهٔ جاری را ببینید. اگر کتاب شما مربوط به این دوره باشد، می‌توانید برداشتتان را بفرستید یا به سؤال‌ها پاسخ بدهید.</p>
+          <Link href="/contest" className={buttonVariants({variant:"outline"})}>
+            شرایط شرکت در مسابقه
           </Link>
         </div>
       </div>

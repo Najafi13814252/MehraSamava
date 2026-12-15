@@ -1,0 +1,174 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { requireAdmin } from '@/lib/auth/admin'
+import { saveBook, deleteBook, togglePublish } from '@/app/actions/books'
+import { createBanner, toggleBanner, deleteBanner } from '@/app/actions/banners'
+import { saveContest, toggleContest, reviewVoice, runDraw, removeWinner } from '@/app/actions/contest'
+import { reverifyPayment } from '@/app/actions/payments'
+import { deleteUploads } from '@/lib/storage'
+import { handleSepCallback } from '@/lib/payment/sep-callback'
+import { verifyMehraPayment } from '@/lib/payment/mehra'
+import { db } from '../support/db'
+import { bookInput, contestInput, payment } from '../support/fixtures'
+
+vi.mock('@/lib/auth/admin', () => ({ requireAdmin: vi.fn() }))
+vi.mock('@/lib/storage', () => ({ deleteUploads: vi.fn() }))
+vi.mock('@/lib/payment/sep-callback', () => ({ handleSepCallback: vi.fn() }))
+vi.mock('@/lib/payment/mehra', () => ({ verifyMehraPayment: vi.fn() }))
+beforeEach(() => {
+  vi.mocked(requireAdmin).mockReset().mockResolvedValue({ id: 'admin' } as never)
+  vi.mocked(deleteUploads).mockReset().mockResolvedValue(undefined)
+  vi.mocked(verifyMehraPayment).mockReset()
+})
+describe('admin authorization', () => {
+  const operations = [
+    () => saveBook(bookInput), () => deleteBook('b'), () => togglePublish('b', true),
+    () => createBanner({}), () => toggleBanner('b', true), () => deleteBanner('b'),
+    () => saveContest(contestInput), () => toggleContest('c', true), () => reviewVoice('e', 'APPROVED'),
+    () => runDraw('c', 'p'), () => removeWinner('w'), () => reverifyPayment('p'),
+  ]
+  it.each(operations.map((operation, index) => [index, operation] as const))('rejects unauthorized mutation %s before querying', async (_index, operation) => {
+    vi.mocked(requireAdmin).mockRejectedValue(new Error('forbidden'))
+    await expect(operation()).rejects.toThrow('forbidden')
+    for (const model of Object.values(db)) if (typeof model === 'object') for (const fn of Object.values(model)) expect(fn).not.toHaveBeenCalled()
+  })
+})
+describe('books', () => {
+  it('validates input and computes duration and chapter order on creation', async () => {
+    expect((await saveBook({})).ok).toBe(false)
+    expect(db.book.create).not.toHaveBeenCalled()
+    expect(await saveBook({ ...bookInput, chapters: [...bookInput.chapters, { ...bookInput.chapters[0], duration: 30 }] })).toEqual({ ok: true })
+    expect(db.book.create).toHaveBeenCalledWith({ data: expect.objectContaining({ durationSec: 120, chapters: { create: [expect.objectContaining({ position: 1 }), expect.objectContaining({ position: 2 })] } }) })
+  })
+  it('removes obsolete uploads only after updating a book', async () => {
+    db.book.findUnique.mockResolvedValue({ imageKey: 'images/old.jpg', chapters: [{ id: 'old', audioKey: 'audio/old.mp3' }] })
+    expect((await saveBook(bookInput, 'book-1')).ok).toBe(true)
+    expect(deleteUploads).toHaveBeenCalledWith(['audio/old.mp3', 'images/old.jpg'])
+    expect(db.$transaction.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(deleteUploads).mock.invocationCallOrder[0])
+  })
+  it('protects sold books and treats missing books as already deleted', async () => {
+    db.orderItem.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0)
+    expect((await deleteBook('book-1')).ok).toBe(false)
+    expect(db.book.delete).not.toHaveBeenCalled()
+    db.book.findUnique.mockResolvedValue(null)
+    expect((await deleteBook('missing')).ok).toBe(true)
+  })
+  it('deletes book assets after deleting the book', async () => {
+    db.orderItem.count.mockResolvedValue(0)
+    db.book.findUnique.mockResolvedValue({ imageKey: 'images/cover.jpg', chapters: [{ audioKey: 'audio/chapter.mp3' }] })
+    await deleteBook('book-1')
+    expect(db.book.delete).toHaveBeenCalledWith({ where: { id: 'book-1' } })
+    expect(deleteUploads).toHaveBeenCalledWith(['images/cover.jpg', 'audio/chapter.mp3'])
+  })
+})
+describe('banners', () => {
+  it('validates uploaded image keys and appends a banner after the last position', async () => {
+    expect((await createBanner({ title: 'تست', imageUrl: 'https://external.test/x', imageKey: '../x' })).ok).toBe(false)
+    db.banner.findFirst.mockResolvedValue({ position: 4 })
+    expect((await createBanner({ title: ' بنر تست ', imageUrl: '/api/files/images/test.jpg', imageKey: 'images/test.jpg', link: '' })).ok).toBe(true)
+    expect(db.banner.create).toHaveBeenCalledWith({ data: { title: 'بنر تست', imageUrl: '/api/files/images/test.jpg', imageKey: 'images/test.jpg', link: null, position: 5 } })
+  })
+  it('toggles and deletes banners with their assets', async () => {
+    await toggleBanner('banner-1', false)
+    expect(db.banner.update).toHaveBeenCalledWith({ where: { id: 'banner-1' }, data: { isActive: false } })
+    db.banner.delete.mockResolvedValue({ imageKey: 'images/test.jpg' })
+    await deleteBanner('banner-1')
+    expect(deleteUploads).toHaveBeenCalledWith(['images/test.jpg'])
+  })
+})
+describe('contests and draws', () => {
+  it('creates ordered questions and prizes from valid input', async () => {
+    expect((await saveContest({})).ok).toBe(false)
+    expect((await saveContest(contestInput)).ok).toBe(true)
+    expect(db.contest.create).toHaveBeenCalledWith({ data: expect.objectContaining({ questions: { create: [expect.objectContaining({ position: 1 })] }, prizes: { create: [expect.objectContaining({ position: 1 })] } }) })
+  })
+  it('prevents reducing or removing prizes with existing winners', async () => {
+    db.contest.findUnique.mockResolvedValue({ prizes: [{ id: 'prize-1', title: 'جایزه', _count: { winners: 2 } }] })
+    expect((await saveContest(contestInput, 'contest-1')).ok).toBe(false)
+    expect(db.$transaction).not.toHaveBeenCalled()
+  })
+  it('locks questions once a quiz has been submitted', async () => {
+    db.contest.findUnique.mockResolvedValue({ prizes: [] })
+    db.contestEntry.count.mockResolvedValue(1)
+    expect((await saveContest(contestInput, 'contest-1')).ok).toBe(true)
+    expect(db.question.deleteMany).not.toHaveBeenCalled()
+    expect(db.question.create).not.toHaveBeenCalled()
+    expect(db.prize.create).toHaveBeenCalled()
+  })
+  it('requires prizes before activation and prevents rejecting winning voices', async () => {
+    db.prize.count.mockResolvedValue(0)
+    expect((await toggleContest('contest-1', true)).ok).toBe(false)
+    expect(db.contest.update).not.toHaveBeenCalled()
+    db.contestEntry.findUnique.mockResolvedValue({ winner: { id: 'winner-1' } })
+    expect((await reviewVoice('entry-1', 'REJECTED')).ok).toBe(false)
+    expect(db.contestEntry.update).not.toHaveBeenCalled()
+  })
+  it('updates voice review and allows disabling contests', async () => {
+    db.contestEntry.findUnique.mockResolvedValue({ contestId: 'contest-1', winner: null })
+    expect((await reviewVoice('entry-1', 'APPROVED')).ok).toBe(true)
+    expect(db.contestEntry.update).toHaveBeenCalledWith({ where: { id: 'entry-1' }, data: { voiceStatus: 'APPROVED' } })
+    expect((await toggleContest('contest-1', false)).ok).toBe(true)
+  })
+  it.each(['missing', 'future', 'full', 'empty'])('refuses draw when %s', async mode => {
+    db.contest.findUnique.mockResolvedValue(mode === 'missing' ? null : { endsAt: new Date(mode === 'future' ? Date.now() + 60000 : 0), minScore: 1 })
+    db.prize.findFirst.mockResolvedValue({ quantity: 1, _count: { winners: mode === 'full' ? 1 : 0 } })
+    db.contestEntry.findMany.mockResolvedValue([])
+    expect((await runDraw('contest-1', 'prize-1')).ok).toBe(false)
+    expect(db.winner.createMany).not.toHaveBeenCalled()
+  })
+  it('draws unique eligible winners up to remaining capacity in a serializable transaction', async () => {
+    db.contest.findUnique.mockResolvedValue({ endsAt: new Date(0), minScore: 2 })
+    db.prize.findFirst.mockResolvedValue({ quantity: 3, _count: { winners: 1 } })
+    db.contestEntry.findMany.mockResolvedValue(Array.from({ length: 5 }, (_, i) => ({ id: `entry-${i}`, userId: `user-${i}` })))
+    expect((await runDraw('contest-1', 'prize-1')).ok).toBe(true)
+    const { data } = db.winner.createMany.mock.calls[0][0]
+    expect(data).toHaveLength(2)
+    expect(new Set(data.map((entry: { entryId: string }) => entry.entryId)).size).toBe(2)
+    expect(db.contestEntry.findMany).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ winner: null, OR: [{ voiceStatus: 'APPROVED' }, { quizAt: { not: null }, score: { gte: 2 } }] }) }))
+    expect(db.$transaction).toHaveBeenCalledWith(expect.any(Function), { isolationLevel: 'Serializable' })
+  })
+})
+describe('payment review', () => {
+  it('does not reverify paid payments or payments without a reference', async () => {
+    db.payment.findUnique.mockResolvedValueOnce({ ...payment, provider: 'MEHRA', status: 'PAID' }).mockResolvedValueOnce(payment)
+    expect((await reverifyPayment('payment-1')).ok).toBe(true)
+    expect((await reverifyPayment('payment-1')).ok).toBe(false)
+    expect(verifyMehraPayment).not.toHaveBeenCalled()
+  })
+  it.each([{ amount: 1, refId: 123 }, { amount: 100000, refId: 999 }])('rejects mismatched verification %j', async result => {
+    db.payment.findUnique.mockResolvedValue({ ...payment, provider: 'MEHRA', refId: BigInt(123) })
+    vi.mocked(verifyMehraPayment).mockResolvedValue({ success: true, ...result, cardPan: undefined, message: 'mismatch', raw: {} })
+    expect((await reverifyPayment('payment-1')).ok).toBe(false)
+    expect(db.order.update).not.toHaveBeenCalled()
+  })
+  it('marks verified payment paid and avoids a duplicate order update', async () => {
+    db.payment.findUnique.mockResolvedValue({ ...payment, provider: 'MEHRA', refId: BigInt(123) })
+    vi.mocked(verifyMehraPayment).mockResolvedValue({ success: true, amount: 100000, refId: 123, cardPan: undefined, message: 'ok', raw: {} })
+    db.payment.updateMany.mockResolvedValue({ count: 1 })
+    expect((await reverifyPayment('payment-1')).ok).toBe(true)
+    expect(db.order.update).toHaveBeenCalledTimes(1)
+    db.payment.updateMany.mockResolvedValue({ count: 0 })
+    await reverifyPayment('payment-1')
+    expect(db.order.update).toHaveBeenCalledTimes(1)
+  })
+})
+
+it('routes manual SEP reverification to SEP and reports pending results', async () => {
+  db.payment.findUnique.mockResolvedValue({ ...payment, candidateRef: 'bank-ref' })
+  vi.mocked(handleSepCallback).mockResolvedValueOnce({ status: 'success', orderId: payment.orderId }).mockResolvedValueOnce({ status: 'pending', orderId: payment.orderId })
+  expect((await reverifyPayment(payment.id)).ok).toBe(true)
+  expect((await reverifyPayment(payment.id)).ok).toBe(false)
+  expect(handleSepCallback).toHaveBeenCalledWith(expect.objectContaining({ RefNum: 'bank-ref', Token: payment.authority }))
+  expect(verifyMehraPayment).not.toHaveBeenCalled()
+})
+it('reports invalid reference and offline verification without granting access', async () => {
+  db.payment.findUnique.mockResolvedValueOnce({ ...payment, provider: 'MEHRA', candidateRef: 'invalid' }).mockResolvedValue({ ...payment, provider: 'MEHRA', candidateRef: '123' })
+  expect((await reverifyPayment(payment.id)).ok).toBe(false)
+  vi.mocked(verifyMehraPayment).mockRejectedValue(new Error('offline'))
+  expect((await reverifyPayment(payment.id)).ok).toBe(false)
+  expect(db.order.update).not.toHaveBeenCalled()
+})
+it('rejects unsafe banner link schemes and allows internal and HTTPS destinations', async () => {
+  const input = { title: 'بنر تست', imageUrl: '/api/files/images/test.jpg', imageKey: 'images/test.jpg' }
+  for (const link of ['javascript:alert(1)', '//evil.invalid', '/\\evil.invalid', 'http://evil.invalid', 'invalid']) expect((await createBanner({ ...input, link })).ok).toBe(false)
+  for (const link of ['/library', 'https://example.com/']) expect((await createBanner({ ...input, link })).ok).toBe(true)
+})

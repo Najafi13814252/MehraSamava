@@ -5,7 +5,7 @@ type ButtonProps = React.ComponentProps<"button"> &
     VariantProps<typeof buttonVariants>
 
 const buttonVariants = cva(
-    "rounded-lg text-sm font-semibold w-fit duration-150 cursor-pointer",
+    "inline-flex min-h-11 items-center justify-center gap-2 rounded-lg text-sm font-semibold w-fit duration-150 cursor-pointer",
     {
         variants: {
             variant: {

@@ -1,57 +1,19 @@
 import Image from "next/image"
-import { Button } from "../ui/button"
 import Link from "next/link"
-import { getCurrentUser } from "@/lib/auth/session"
 import { Suspense } from "react"
-import { HugeiconsIcon } from "@hugeicons/react"
-import { ShoppingCart02Icon, User } from "@hugeicons/core-free-icons"
+import { getCurrentUser } from "@/lib/auth/session"
+import { buttonVariants } from "@/components/ui/button"
 
-function Navbar() {
-    return (
-        <nav className="flex justify-between items-center py-1 pl-4 border-b border-gray-middle">
-            <Link href="/" className="cursor-pointer">
-                <Image src="/mehra-logo.svg" width={54} height={54} alt="logo" />
-            </Link>
-
-            <Suspense fallback={<NavbarSkleton />}>
-                <AuthHandler />
-            </Suspense>
-        </nav>
-    )
+export default function Navbar() {
+    return <header className="site-header"><div className="page-shell flex flex-wrap items-center justify-between gap-x-5 gap-y-2 py-3">
+        <Link href="/" aria-label="خط صوتی؛ صفحه اصلی" className="flex shrink-0 items-center gap-2"><Image src="/mehra-logo.svg" width={42} height={42} alt="مهرا" loading="eager" /><span className="font-bold text-primary">خط صوتی</span></Link>
+        <nav aria-label="منوی اصلی" className="order-3 flex w-full items-center justify-center gap-6 border-t border-gray-light pt-2 text-sm sm:order-none sm:w-auto sm:border-0 sm:pt-0"><Link href="/">خانه</Link><Link href="/library">کتاب‌ها</Link><Link href="/contest">مسابقه</Link></nav>
+        <Suspense fallback={<Link href="/login" className={buttonVariants({ variant: "outline" })}>ورود | ثبت‌نام</Link>}><AccountLinks /></Suspense>
+    </div></header>
 }
 
-export default Navbar
-
-async function AuthHandler() {
+async function AccountLinks() {
     const user = await getCurrentUser()
-
-    return (
-        <>
-            {user ? (
-                    <div className="flex items-center gap-x-4">
-                        <Link href="/cart">
-                            <HugeiconsIcon icon={ShoppingCart02Icon} className="size-6 text-foreground-1"/>
-                        </Link>
-                        <Link href="/profile">
-                            <HugeiconsIcon icon={User} className="size-6 text-foreground-1"/>
-                        </Link>
-                        {user.role === "ADMIN" && (
-                            <Link href="/admin-panel">
-                                <Button>پنل ادمین</Button>
-                            </Link>
-                        )}
-                    </div>
-            ) : (
-                <Link href="/login">
-                    <Button>ورود | ثبت‌نام</Button>
-                </Link>
-            )}
-        </>
-    )
-}
-
-function NavbarSkleton() {
-    return(
-        <div className="w-32 h-10 rounded-lg animate-pulse bg-gray-middle" />
-    )
+    if (!user) return <Link href="/login" className={buttonVariants({ variant: "outline" })}>ورود | ثبت‌نام</Link>
+    return <nav aria-label="حساب کاربری" className="flex flex-wrap items-center gap-3 text-xs sm:text-sm"><Link href="/profile/my-library">کتابخانه من</Link><Link href="/cart">سبد خرید</Link><Link href="/profile" aria-label="حساب کاربری" className="hidden sm:block">حساب من</Link>{user.role === "ADMIN" && <Link className="text-primary" href="/admin-panel">مدیریت</Link>}</nav>
 }

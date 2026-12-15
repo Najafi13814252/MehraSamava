@@ -99,6 +99,7 @@ async function UserProfile() {
                 {winners.length === 0 ? (
                     <p className="text-sm text-gray-500">
                         هنوز برنده جایزه‌ای نشده‌اید.
+                        {" "}<Link href="/contest" className="inline-block py-2 text-primary">دیدن مسابقهٔ جاری ←</Link>
                     </p>
                 ) : (
                     <div className="space-y-3">

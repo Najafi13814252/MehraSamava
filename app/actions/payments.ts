@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache"
 import { prisma } from "@/lib/prisma"
 import { requireAdmin } from "@/lib/auth/admin"
 import { verifyMehraPayment } from "@/lib/payment/mehra"
+import { handleSepCallback } from "@/lib/payment/sep-callback"
 
 export async function reverifyPayment(paymentId: string) {
     await requireAdmin()
@@ -12,28 +13,29 @@ export async function reverifyPayment(paymentId: string) {
     if (!payment) return { ok: false as const, message: "پرداخت یافت نشد." }
     if (payment.status === "PAID") return { ok: true as const, message: "این پرداخت قبلاً تأیید شده است." }
 
-    if (!payment.authority || payment.refId == null) {
-        return { ok: false as const, message: "Authority یا RefId ثبت نشده؛ استعلام ممکن نیست. وضعیت را در پنل درگاه بررسی کنید." }
+    const reference = payment.candidateRef ?? payment.gatewayRef ?? payment.refId?.toString()
+    if (!payment.authority || !reference) {
+        return { ok: false as const, message: "شناسه مرجع ثبت نشده؛ وضعیت را در پنل درگاه بررسی کنید." }
     }
-
-    const v = await verifyMehraPayment({
-        authority: payment.authority,
-        refId: Number(payment.refId),
-    })
-
-    const amountMismatch = v.amount != null && v.amount !== payment.amount
-    const refMismatch = v.refId != null && v.refId !== Number(payment.refId)
-
-    if (!v.success || amountMismatch || refMismatch) {
-        await prisma.payment.update({
-            where: { id: payment.id },
-            data: {
-                status: "UNKNOWN",
-                gatewayMessage: JSON.stringify(v.raw).slice(0, 2000),
-            },
-        })
+    if (payment.provider === "ONLINE") {
+        const result = await handleSepCallback({ Token: payment.authority, ResNum: payment.orderId,
+            RefNum: reference, TerminalId: process.env.SEP_TERMINAL_ID, State: "OK", Status: "2" })
         revalidatePath("/admin-panel/payments")
-        return { ok: false as const, message: v.message ?? "درگاه پرداخت را تأیید نکرد." }
+        return { ok: result.status === "success", message: result.status === "success" ? "پرداخت تأیید شد." : "پرداخت هنوز تأیید نشده است." }
+    }
+    const refId = Number(reference)
+    if (!Number.isSafeInteger(refId) || refId <= 0) return { ok: false as const, message: "شناسه مرجع معتبر نیست." }
+    let v
+    try {
+        v = await verifyMehraPayment({ authority: payment.authority, refId, expectedAmount: payment.amount })
+    } catch {
+        return { ok: false as const, message: "استعلام درگاه انجام نشد؛ دوباره تلاش کنید." }
+    }
+    if (!v.success || v.amount !== payment.amount || v.refId !== refId) {
+        await prisma.payment.updateMany({ where: { id: payment.id, status: { not: "PAID" } },
+            data: { status: "UNKNOWN", gatewayMessage: "Verification failed or did not match expected amount/reference" } })
+        revalidatePath("/admin-panel/payments")
+        return { ok: false as const, message: "درگاه پرداخت را تأیید نکرد." }
     }
 
     // updateMany با شرط وضعیت، جلوی دوبار پردازش هم‌زمان را می‌گیرد
@@ -42,6 +44,8 @@ export async function reverifyPayment(paymentId: string) {
             where: { id: payment.id, status: { not: "PAID" } },
             data: {
                 status: "PAID",
+                refId: BigInt(refId),
+                candidateRef: null,
                 cardPan: v.cardPan ?? payment.cardPan,
                 gatewayCode: 100,
                 gatewayMessage: "Verified (admin)",

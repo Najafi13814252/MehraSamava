@@ -1,3 +1,5 @@
+import { assertSameOrigin, readForm, requestError } from "@/lib/security/request"
+import { limitRequest } from "@/lib/security/rate-limit"
 
 import { NextRequest, NextResponse } from "next/server"
 
@@ -39,26 +41,13 @@ export async function POST(
         )
     }
 
-    const contentLength = Number(
-        request.headers.get("content-length") ?? 0
-    )
-
-    if (contentLength > 21 * 1024 * 1024) {
-        return NextResponse.json(
-            { message: "حجم فایل صوتی بیش از حد مجاز است." },
-            { status: 413 }
-        )
-    }
-
     let form: FormData
-
     try {
-        form = await request.formData()
-    } catch {
-        return NextResponse.json(
-            { message: "درخواست ارسال فایل نامعتبر است." },
-            { status: 400 }
-        )
+        assertSameOrigin(request)
+        await limitRequest(request, "voice-upload", user.id, 3, 600_000)
+        form = await readForm(request, 21 * 1024 * 1024)
+    } catch (error) {
+        return requestError(error) ?? NextResponse.json({ message: "درخواست نامعتبر است." }, { status: 400 })
     }
 
     const file = form.get("file")
@@ -123,8 +112,9 @@ export async function POST(
     }
 
     try {
-        await prisma.$transaction(
+        const previousKey = await prisma.$transaction(
             async (tx) => {
+                await assertCanParticipate(user.id, contestId, tx)
                 const current = await tx.contestEntry.findUnique({
                     where: {
                         contestId_userId: {
@@ -169,15 +159,17 @@ export async function POST(
                         },
                     })
                 }
+                return current?.voiceKey
             },
             {
                 isolationLevel: "Serializable",
             }
         )
+        if (previousKey) await deleteUploads([previousKey])
     } catch (error) {
         await deleteUploads([uploaded.key])
 
-        if (error instanceof Error && error.message.includes("قبلاً")) {
+        if (error instanceof Error && (error.message.includes("قبلاً") || error.message.includes("مسابقه") || error.message.includes("کتاب"))) {
             return NextResponse.json(
                 { message: error.message },
                 { status: 409 }
@@ -190,11 +182,6 @@ export async function POST(
             { message: "ثبت فایل صوتی انجام نشد." },
             { status: 500 }
         )
-    }
-
-    // بعد از ثبت موفق فایل جدید، فایل قبلی حذف می‌شود.
-    if (existing?.voiceKey) {
-        await deleteUploads([existing.voiceKey])
     }
 
     return NextResponse.json({

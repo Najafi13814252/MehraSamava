@@ -5,6 +5,8 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth/session";
 import { getCartItems } from "@/data/cart";
 import { createPaymentSchema } from "@/schemas/payment";
+import { readJson, requestError } from "@/lib/security/request";
+import { limitRequest, rateLimit } from "@/lib/security/rate-limit";
 import { tomanToRial } from "@/lib/payment/pricing";
 
 import {
@@ -29,7 +31,7 @@ export async function POST(request: NextRequest) {
         }
 
         const validation = createPaymentSchema.safeParse(
-            await request.json().catch(() => null)
+            await readJson(request)
         );
 
         if (!validation.success) {
@@ -39,6 +41,11 @@ export async function POST(request: NextRequest) {
             );
         }
 
+        await limitRequest(request, "payment-create", user.id, 5);
+        await rateLimit([{ key: `payment-day:${user.id}`, limit: 30, windowMs: 86_400_000 }]);
+        if (await prisma.order.count({ where: { userId: user.id, status: "PENDING", createdAt: { gte: new Date(Date.now() - 86_400_000) } } }) >= 10) {
+            return NextResponse.json({ message: "ابتدا سفارش‌های در انتظار را تعیین تکلیف کنید." }, { status: 429 });
+        }
         const method = validation.data.method;
 
         const { items, total } = await getCartItems(user.id);
@@ -173,6 +180,8 @@ export async function POST(request: NextRequest) {
             );
         }
     } catch (error) {
+        const response = requestError(error);
+        if (response) return response;
         console.error("Payment creation error:", error);
 
         return NextResponse.json(

@@ -1,10 +1,13 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { Button } from "@/components/ui/button";
+import { safeReturnTo } from "@/lib/navigation";
+import { normalizeDigits } from "@/lib/format";
+import { errorMessage } from "@/lib/ui-error";
 
 type Step = "mobile" | "register" | "verify";
 
@@ -16,9 +19,17 @@ function LoginPage() {
     const [name, setName] = useState("");
     const [phone, setPhone] = useState("");
     const [code, setCode] = useState("");
+    const [adminCode, setAdminCode] = useState("");
 
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState("");
+    const [resendIn, setResendIn] = useState(0);
+    const [debugCode, setDebugCode] = useState("");
+    useEffect(() => {
+        if (resendIn <= 0) return;
+        const timer = setTimeout(() => setResendIn(value => value - 1), 1000);
+        return () => clearTimeout(timer);
+    }, [resendIn]);
 
     // ارسال درخواست
     const sendOtp = async (userName?: string) => {
@@ -45,11 +56,12 @@ function LoginPage() {
             process.env.NODE_ENV === "development" &&
             result.debugOtp
         ) {
-            console.log("Sandbox OTP:", result.debugOtp);
+            setDebugCode(result.debugOtp);
         }
 
         setCode("");
         setStep("verify");
+        setResendIn(60);
     };
 
     // مرحله اول: بررسی شماره موبایل
@@ -67,42 +79,7 @@ function LoginPage() {
             return;
         }
 
-        try {
-            setLoading(true);
-
-            const response = await fetch("/api/check-mobile", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({ mobile: phone }),
-            });
-
-            const result = await response.json();
-
-            if (!response.ok) {
-                throw new Error(
-                    result.message || "بررسی شماره موبایل ناموفق بود."
-                );
-            }
-
-            if (result.exists) {
-                // کاربر قبلاً ثبت‌نام کرده است.
-                // بدون دریافت نام، OTP ارسال می‌شود.
-                await sendOtp();
-            } else {
-                // کاربر جدید است.
-                setStep("register");
-            }
-        } catch (error) {
-            setError(
-                error instanceof Error
-                    ? error.message
-                    : "خطایی رخ داده است."
-            );
-        } finally {
-            setLoading(false);
-        }
+        setStep("register");
     };
 
     // مرحله دوم: ثبت نام و ارسال OTP
@@ -127,9 +104,7 @@ function LoginPage() {
             await sendOtp(normalizedName);
         } catch (error) {
             setError(
-                error instanceof Error
-                    ? error.message
-                    : "ارسال کد تأیید ناموفق بود."
+                errorMessage(error, "ارتباط برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره کد بگیرید.")
             );
         } finally {
             setLoading(false);
@@ -162,6 +137,7 @@ function LoginPage() {
                 body: JSON.stringify({
                     mobile: phone,
                     code,
+                    ...(adminCode ? { adminCode } : {}),
                 }),
             });
 
@@ -173,13 +149,11 @@ function LoginPage() {
                 );
             }
 
-            router.replace("/library");
+            router.replace(safeReturnTo(new URLSearchParams(window.location.search).get("next")));
             router.refresh();
         } catch (error) {
             setError(
-                error instanceof Error
-                    ? error.message
-                    : "خطایی رخ داده است."
+                errorMessage(error, "ارتباط برقرار نشد. اتصال اینترنت را بررسی کنید و دوباره تلاش کنید.")
             );
         } finally {
             setLoading(false);
@@ -192,6 +166,7 @@ function LoginPage() {
 
         setError("");
         setCode("");
+        setAdminCode("");
 
         if (step === "verify") {
             setStep("mobile");
@@ -209,15 +184,18 @@ function LoginPage() {
                         ? handleRegister
                         : handleVerifyOtp
             }
-            className="flex flex-col gap-y-4 items-center px-4"
+            aria-busy={loading}
+            className="mx-auto my-8 flex w-full max-w-md flex-col items-center gap-y-5 rounded-2xl border border-gray-middle bg-white p-6 sm:my-14 sm:p-8"
         >
             <Image
                 src="/mehra-logo.svg"
                 className="mx-auto"
                 width={80}
                 height={80}
-                alt="logo"
+                alt="خط صوتی"
             />
+
+            <h1 className="text-xl font-bold">ورود به خط صوتی</h1>
 
             {/* مرحله اول: شماره موبایل */}
             {step === "mobile" && (
@@ -244,7 +222,7 @@ function LoginPage() {
                             value={phone}
                             onChange={(e) =>
                                 setPhone(
-                                    e.target.value
+                                    normalizeDigits(e.target.value)
                                         .replace(/\D/g, "")
                                         .slice(0, 11)
                                 )
@@ -267,7 +245,7 @@ function LoginPage() {
                     <Button
                         type="submit"
                         disabled={loading || phone.length !== 11}
-                        className="w-full mt-12"
+                        className="w-full mt-4"
                     >
                         {loading
                             ? "در حال بررسی..."
@@ -280,7 +258,7 @@ function LoginPage() {
             {step === "register" && (
                 <>
                     <span>
-                        خوش آمدید! برای عضویت نام خود را وارد کنید.
+                        برای ورود یا عضویت، نام خود را وارد کنید.
                     </span>
 
                     <p dir="ltr" className="font-medium">
@@ -319,7 +297,7 @@ function LoginPage() {
                     <Button
                         type="submit"
                         disabled={loading || name.trim().length < 2}
-                        className="w-full mt-12"
+                        className="w-full mt-4"
                     >
                         {loading
                             ? "در حال ارسال..."
@@ -366,7 +344,7 @@ function LoginPage() {
                             value={code}
                             onChange={(e) =>
                                 setCode(
-                                    e.target.value
+                                    normalizeDigits(e.target.value)
                                         .replace(/\D/g, "")
                                         .slice(0, 6)
                                 )
@@ -387,10 +365,18 @@ function LoginPage() {
                         </p>
                     )}
 
+                    <details className="w-full text-sm">
+                        <summary>ورود مدیر</summary>
+                        <label htmlFor="admin-code">کد امنیتی برنامه رمزساز</label>
+                        <input id="admin-code" type="text" inputMode="numeric" autoComplete="off" dir="ltr"
+                            maxLength={6} value={adminCode} onChange={(e) => setAdminCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                            className="bg-gray-100 border rounded py-2 px-3 w-full" />
+                    </details>
+
                     <Button
                         type="submit"
                         disabled={loading || code.length !== 6}
-                        className="w-full mt-12"
+                        className="w-full mt-4"
                     >
                         {loading
                             ? "در حال بررسی..."
@@ -405,6 +391,11 @@ function LoginPage() {
                     >
                         تغییر شماره موبایل
                     </button>
+                    {debugCode && <p className="text-xs text-foreground-2">محیط آزمایشی؛ کد ورود: <b dir="ltr">{debugCode}</b></p>}
+                    <button type="button" className="text-sm text-primary" disabled={loading || resendIn > 0} onClick={async () => {
+                        setError(""); setLoading(true);
+                        try { await sendOtp(name.trim()); } catch (error) { setError(error instanceof Error ? error.message : "ارسال مجدد انجام نشد."); } finally { setLoading(false); }
+                    }}>{resendIn > 0 ? `ارسال مجدد تا ${resendIn.toLocaleString("fa-IR")} ثانیه دیگر` : "ارسال مجدد کد"}</button>
                 </>
             )}
         </form>

@@ -12,10 +12,13 @@ import {
 } from "@/lib/auth/session";
 
 import { verifyOtpSchema } from "@/schemas/auth";
+import { readJson, requestError, RequestError } from "@/lib/security/request";
+import { limitRequest } from "@/lib/security/rate-limit";
+import { adminAuthVersion, verifyAdminTotp } from "@/lib/auth/admin-security";
 
 export async function POST(request: NextRequest) {
     try {
-        const body = await request.json();
+        const body = await readJson(request);
 
         const validation = verifyOtpSchema.safeParse(body);
 
@@ -30,7 +33,8 @@ export async function POST(request: NextRequest) {
             );
         }
 
-        const { mobile, code } = validation.data;
+        const { mobile, code, adminCode } = validation.data;
+        await limitRequest(request, "otp-verify", mobile, 20);
 
         const otp = await prisma.otp.findUnique({
             where: { mobile },
@@ -48,7 +52,7 @@ export async function POST(request: NextRequest) {
 
         if (otp.expiresAt <= new Date()) {
             await prisma.otp.deleteMany({
-                where: { id: otp.id },
+                where: { id: otp.id, codeHash: otp.codeHash, expiresAt: { lte: new Date() } },
             });
 
             return NextResponse.json(
@@ -80,6 +84,7 @@ export async function POST(request: NextRequest) {
             await prisma.otp.updateMany({
                 where: {
                     id: otp.id,
+                    codeHash: otp.codeHash,
                     attempts: { lt: 5 },
                 },
                 data: {
@@ -119,29 +124,35 @@ export async function POST(request: NextRequest) {
                 throw new Error("OTP_ALREADY_USED");
             }
 
-            const adminPhone = process.env.ADMIN_PHONE_NUMBER;
-            const isAdmin = adminPhone === mobile;
-
-
             const user = await tx.user.upsert({
                 where: { mobile },
 
                 create: {
                     name: otp.name,
                     mobile,
-                    role: isAdmin ? "ADMIN" : "USER",
+                    role: "USER",
                 },
-                update: isAdmin
-                    ? { role: "ADMIN" }
-                    : {},
+                update: {},
             });
 
+            let version: string | null = null;
+            if (user.role === "ADMIN") {
+                const step = verifyAdminTotp(mobile, adminCode);
+                version = adminAuthVersion(mobile);
+                if (step === null || !version) throw new RequestError(400, "اطلاعات ورود معتبر نیست؛ کد امنیتی مدیر را بررسی کنید.");
+                const used = await tx.user.updateMany({
+                    where: { id: user.id, OR: [{ adminTotpLastStep: null }, { adminTotpLastStep: { lt: BigInt(step) } }] },
+                    data: { adminTotpLastStep: BigInt(step) },
+                });
+                if (used.count !== 1) throw new RequestError(400, "اطلاعات ورود معتبر نیست.");
+            }
 
             const session = await tx.session.create({
                 data: {
                     userId: user.id,
                     tokenHash: hashSessionToken(sessionToken),
                     expiresAt,
+                    adminAuthVersion: version,
                 },
             });
 
@@ -170,6 +181,8 @@ export async function POST(request: NextRequest) {
             },
         });
     } catch (error) {
+        const response = requestError(error);
+        if (response) return response;
         if (
             error instanceof Error &&
             error.message === "OTP_ALREADY_USED"

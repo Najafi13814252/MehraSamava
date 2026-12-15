@@ -9,11 +9,15 @@ export async function addToCart(bookId: string) {
     const user = await getCurrentUser()
     if (!user) return { ok: false as const, message: "ابتدا وارد حساب کاربری شوید." }
 
-    const book = await prisma.book.findUnique({ where: { id: bookId }, select: { id: true } })
+    const book = await prisma.book.findUnique({ where: { id: bookId, isPublished: true }, select: { id: true } })
     if (!book) return { ok: false as const, message: "کتاب پیدا نشد." }
 
     if (await hasPurchasedBook(user.id, bookId)) {
         return { ok: false as const, message: "این کتاب را قبلاً خریده‌اید." }
+    }
+
+    if (await prisma.cartItem.count({ where: { userId: user.id } }) >= 60) {
+        return { ok: false as const, message: "حداکثر ۶۰ کتاب در سبد مجاز است." }
     }
 
     await prisma.cartItem.upsert({

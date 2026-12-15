@@ -1,138 +1,45 @@
-import { getBookById } from "@/data/book"
-import { ArrowLeft, Gift, Music02Icon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon } from "@hugeicons/react"
+import { getBookById, getBookChapters } from "@/data/book"
 import Image from "next/image"
 import Link from "next/link"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { getFinalPrice } from "@/lib/payment/pricing"
 import { getCurrentUser } from "@/lib/auth/session"
 import { notFound } from "next/navigation"
+import { connection } from "next/server"
 import { hasPurchasedBook } from "@/data/order"
 import { isInCart } from "@/data/cart"
+import { formatDuration } from "@/lib/audio"
+import { loginHref } from "@/lib/navigation"
+import { prisma } from "@/lib/prisma"
+import EmptyState from "@/components/feedback/empty-state"
 import AddToCartButton from "./add-to-cart-button"
 
-async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) {
+export default async function BookDetails({ params }: { params: Promise<{ bookId: string }> }) {
+    await connection()
     const { bookId } = await params
-
-    const [book, user] = await Promise.all([
-        getBookById(bookId),
-        getCurrentUser(),
-    ])
+    const [book, user] = await Promise.all([getBookById(bookId), getCurrentUser()])
     if (!book) notFound()
-
     const isPurchased = user ? await hasPurchasedBook(user.id, book.id) : false
+    const canListen = isPurchased || user?.role === "ADMIN"
     const inCart = user && !isPurchased ? await isInCart(user.id, book.id) : false
+    const [chapters, contest] = await Promise.all([
+        getBookChapters(bookId),
+        prisma.contest.findFirst({ where: { bookId, isActive: true, startsAt: { lte: new Date() }, endsAt: { gte: new Date() } }, select: { title: true, endsAt: true } }),
+    ])
+    return <article className="space-y-8">
+        <nav aria-label="مسیر صفحه" className="flex flex-wrap gap-2 text-xs text-foreground-2"><Link href="/library">کتاب‌های صوتی</Link><span aria-hidden="true">/</span><span>{book.title}</span></nav>
+        <div className="grid items-start gap-8 lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-12">
+            <div className="rounded-3xl bg-gray-light p-6 sm:p-10"><div className="relative mx-auto aspect-[3/4] w-36 sm:w-full sm:max-w-52"><Image src={book.imageUrl} fill sizes="260px" priority alt={`جلد ${book.title}`} className="rounded-xl object-cover shadow-lg" /></div></div>
+            <div className="space-y-6"><div className="section-heading"><p className="eyebrow">کتاب صوتی · دوره {book.period.toLocaleString("fa-IR")}</p><h1>{book.title}</h1><p>نوشتهٔ {book.author} · با صدای {book.narrator}</p></div>
+                <div className="flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-gray-middle bg-white p-5">
+                    {canListen ? <><div><p className="font-bold">{isPurchased ? "این کتاب در کتابخانهٔ شماست" : "دسترسی مدیریت به کتاب"}</p><p className="mt-2 text-xs text-foreground-2">فصل‌ها را به ترتیب یا از فهرست پخش کنید.</p></div><Link href={`/library/${bookId}/listen`} className={buttonVariants({size:"lg"})}>شروع شنیدن</Link></> : <><div>{book.discount > 0 && <p className="mb-1 text-xs text-foreground-2"><del>{book.price.toLocaleString("fa-IR")}</del> · {book.discount.toLocaleString("fa-IR")}٪ تخفیف</p>}<p className="text-lg font-bold">{getFinalPrice(book).toLocaleString("fa-IR")} تومان</p><p className="mt-1 text-xs text-foreground-2">دسترسی به تمام فصل‌ها پس از تأیید پرداخت</p></div>{!user ? <Link href={loginHref(`/library/${bookId}`)} className={buttonVariants({size:"lg"})}>ورود و خرید کتاب</Link> : inCart ? <Link href="/cart" className={buttonVariants({variant:"outline",size:"lg"})}>مشاهده سبد خرید</Link> : <AddToCartButton bookId={bookId} />}</>}
+                </div>
+                <div className="grid grid-cols-2 gap-3 rounded-2xl border border-gray-middle p-5 text-sm"><div><span className="text-foreground-2">مدت شنیدن</span><p className="mt-2 font-medium" dir="ltr">{formatDuration(book.durationSec)}</p></div><div><span className="text-foreground-2">تعداد فصل‌ها</span><p className="mt-2 font-medium">{chapters.length.toLocaleString("fa-IR")} فصل</p></div><div><span className="text-foreground-2">ناشر</span><p className="mt-2">{book.publisher}</p></div><div><span className="text-foreground-2">نشر صوتی</span><p className="mt-2">{book.audioPublishing}</p></div></div>
+                <section className="space-y-3"><h2 className="text-lg font-bold">درباره کتاب</h2><p className="whitespace-pre-line text-sm leading-8 text-foreground-1">{book.description}</p></section>
 
-    const { price, discount } = book
-    const finalPrice = getFinalPrice({ price, discount })
-
-    return (
-        <section className="relative space-y-6 pb-60 px-4">
-            {/* Breadcrumb */}
-            <div className="flex items-center gap-x-1.5 text-xs">
-                <Link href="/library" className="text-foreground-2">کتاب‌های صوتی</Link>
-                <HugeiconsIcon icon={ArrowLeft} className="text-foreground-2 size-3" />
-                <p className="">{book?.title}</p>
             </div>
-
-            {/* Image */}
-            <div className="relative w-50 aspect-3/3.5 mx-auto">
-                <Image src={book?.imageUrl ?? ""} fill alt={book?.title ?? "book"} className="rounded-md object-cover" />
-            </div>
-
-
-            <div className="space-y-4 w-full">
-                {/* Title */}
-                <div className="flex items-center justify-between">
-                    <h3 className="font-bold">{book?.title}</h3>
-                    <p className="text-foreground-2 text-sm">دوره اول</p>
-                </div>
-
-                {/* Description */}
-                <p className="text-foreground-2 w-full text-sm">{book?.description}</p>
-
-                {/* Details */}
-                <div className="flex flex-col gap-y-2">
-                    <span className="font-bold">مشخصات کتاب</span>
-                    <ul className="divide-y-2 divide-gray-light">
-                        <li className="flex items-center gap-x-1 pb-4 text-sm text-foreground-2">نویسنده <p className="text-base text-foreground">{book?.author}</p></li>
-                        <li className="flex items-center gap-x-1 py-4 text-sm text-foreground-2">گوینده <p className="text-base text-foreground">{book?.narrator}</p></li>
-                        <li className="flex items-center gap-x-1 py-4 text-sm text-foreground-2">ناشر <p className="text-base text-foreground">{book?.publisher}</p></li>
-                        <li className="flex items-center gap-x-1 py-4 text-sm text-foreground-2">نشر صوتی <p className="text-base text-foreground">{book?.audioPublishing}</p></li>
-                        <li className="flex items-center gap-x-1 py-4 text-sm text-foreground-2">مدت زمان <p className="text-base text-foreground">3:24:02</p></li>
-                    </ul>
-                </div>
-
-                <div className="flex flex-col gap-y-2">
-                    <span className="font-bold">درباره کتاب</span>
-                    <p className="text-foreground-2 w-full text-sm">{book?.description}</p>
-                </div>
-
-                {/* Audio */}
-                {isPurchased && (
-                    <Link href={`/library/${bookId}/listen`} className="flex items-center justify-between bg-gray-light rounded-lg p-2">
-                        <div className="flex items-center gap-x-2">
-                            <div className="bg-white p-1 rounded-full w-fit">
-                                <div className="bg-primary/15 w-fit rounded-full p-1.5">
-                                    <HugeiconsIcon icon={Music02Icon} className="size-5 fill-primary text-primary" />
-                                </div>
-                            </div>
-
-                            <span>گوش دادن به کتاب صوتی</span>
-                        </div>
-
-                        <HugeiconsIcon icon={ArrowLeft} className="size-5" />
-                    </Link>
-                )}
-
-                {/* Contest */}
-                {isPurchased && (
-                    <div className="bg-primary/10 rounded-lg p-3 space-y-4">
-                        <div className="flex items-center gap-x-2">
-                            <div className="w-fit rounded-full p-1.5 bg-linear-to-b from-[#F9D5D9] to-[#FFF0F1]">
-                                <HugeiconsIcon icon={Gift} className="size-6 text-primary-hover" />
-                            </div>
-                            <span className="font-bold">مسابقه کتاب صوتی!</span>
-                        </div>
-                        <p className="text-sm text-foreground-2">
-                            اگه از تجریش تا دروازه دولت کتاب گوش بدی… هر رفت‌وآمد فرصت شنیدن بخشی از کتابه. بعد از شنیدن، برداشتت رو بفرست یا به ۲۰ سؤال چهارگزینه‌ای جواب بده.
-                        </p>
-                        <Button>
-                            <Link href="/contest">
-                                شرکت در مسابقه
-                            </Link>
-                        </Button>
-                    </div>
-                )}
-            </div>
-
-            {/* Price */}
-            {!isPurchased && (
-                <div className="absolute bottom-0 right-0 flex items-center justify-between w-full px-4 py-2 border-t border-t-gray-middle">
-                    {discount > 0 ? (
-                        <div>
-                            <div className="flex items-center gap-x-2">
-                                <p className="line-through text-foreground-2 text-sm">{(book?.price)?.toLocaleString('fa-ir')}</p>
-                                <span className="bg-primary text-white rounded-lg px-1.5 py-1 text-xs">% {book?.discount}</span>
-                            </div>
-
-                            <p className="font-bold">{finalPrice.toLocaleString('fa-ir')} تومان</p>
-                        </div>
-                    ) : (
-                        <p className="font-bold">{price.toLocaleString('fa-ir')} تومان</p>
-                    )}
-
-                    {inCart ? (
-                        <Link href="/cart" className={buttonVariants({ variant: "outline", size: "lg" })}>
-                            مشاهده سبد خرید
-                        </Link>
-                    ) : (
-                        <AddToCartButton bookId={bookId} />
-                    )}
-                </div>
-            )}
-        </section>
-    )
+        </div>
+        <section className="space-y-4"><h2 className="text-lg font-bold">فهرست فصل‌ها</h2>{chapters.length ? <ol className="divide-y divide-gray-light rounded-2xl border border-gray-middle px-5">{chapters.map((chapter,i)=><li key={chapter.id} className="flex items-center justify-between gap-3 py-4"><div className="flex items-center gap-3"><span className="text-xs text-foreground-2">{(i+1).toLocaleString("fa-IR")}</span>{canListen ? <Link className="text-sm text-primary" href={`/library/${bookId}/listen?chapter=${chapter.id}`}>{chapter.title} · پخش</Link> : <span className="text-sm">{chapter.title}</span>}</div><span dir="ltr" className="shrink-0 text-xs text-foreground-2">{formatDuration(chapter.duration)}</span></li>)}</ol> : <EmptyState title="هنوز فصلی منتشر نشده است" description="پس از آماده‌شدن فایل‌های صوتی، فهرست فصل‌ها در این قسمت نمایش داده می‌شود." href="/library" action="دیدن کتاب‌های دیگر" />}</section>
+        {contest && <section className="rounded-2xl bg-primary/5 p-6"><p className="eyebrow">پس از شنیدن کتاب</p><h2 className="mt-2 text-lg font-bold">{contest.title}</h2><p className="my-3 text-sm leading-7">مهلت شرکت تا {contest.endsAt.toLocaleDateString("fa-IR", {timeZone:"Asia/Tehran"})}. شرایط خرید و روش‌های شرکت را پیش از ثبت بخوانید.</p><Link href="/contest" className={buttonVariants({variant:"outline"})}>دیدن شرایط مسابقه</Link></section>}
+    </article>
 }
-
-export default BookDetails

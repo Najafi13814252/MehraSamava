@@ -2,12 +2,11 @@ import "server-only"
 import { prisma } from "@/lib/prisma"
 import { getFinalPrice } from "@/lib/payment/pricing"
 
-// عمداً بدون "use cache": سبد خرید per-user و باید همیشه تازه باشد
+// Checkout must always read current prices and publication status.
 export async function getCartItems(userId: string) {
-    "use cache"
     const [rows, purchased] = await Promise.all([
         prisma.cartItem.findMany({
-            where: { userId },
+            where: { userId, book: { isPublished: true } },
             orderBy: { createdAt: "desc" },
             include: {
                 book: {

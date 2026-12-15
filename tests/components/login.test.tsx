@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+import '@testing-library/jest-dom/vitest'
+import { afterEach, expect, it, vi } from 'vitest'
+import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import LoginPage from '@/app/(auth)/login/page'
+const { replace, refresh } = vi.hoisted(() => ({ replace: vi.fn(), refresh: vi.fn() }))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace, refresh }) }))
+afterEach(cleanup)
+it('keeps submit disabled until the phone is complete', async () => {
+  render(<LoginPage />)
+  expect(screen.getByRole('button', { name: 'ادامه' })).toBeDisabled()
+  await userEvent.type(screen.getByLabelText('شماره همراه'), '09123')
+  expect(screen.getByRole('button', { name: 'ادامه' })).toBeDisabled()
+  expect(fetch).not.toHaveBeenCalled()
+})
+it('registers new users, verifies OTP and opens their library', async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ success: true })).mockResolvedValueOnce(Response.json({ success: true }))
+  const user = userEvent.setup()
+  render(<LoginPage />)
+  await user.type(screen.getByLabelText('شماره همراه'), '09123456789')
+  await user.click(screen.getByRole('button', { name: 'ادامه' }))
+  await user.type(await screen.findByLabelText('نام'), 'کاربر تست')
+  await user.click(screen.getByRole('button', { name: 'دریافت کد تأیید' }))
+  await user.type(await screen.findByLabelText('کد تأیید'), '123456')
+  await user.click(screen.getByRole('button', { name: 'تأیید و ورود' }))
+  await waitFor(() => expect(replace).toHaveBeenCalledWith('/library'))
+  expect(refresh).toHaveBeenCalled()
+  expect(fetch).toHaveBeenNthCalledWith(1, '/api/send-otp', expect.objectContaining({ body: JSON.stringify({ mobile: '09123456789', name: 'کاربر تست' }) }))
+  expect(fetch).toHaveBeenNthCalledWith(2, '/api/verify-otp', expect.objectContaining({ body: JSON.stringify({ mobile: '09123456789', code: '123456' }) }))
+})
+it('uses the same flow for existing users and displays invalid OTP errors', async () => {
+  vi.mocked(fetch).mockResolvedValueOnce(Response.json({ success: true })).mockResolvedValueOnce(Response.json({ message: 'کد اشتباه است' }, { status: 400 }))
+  const user = userEvent.setup()
+  render(<LoginPage />)
+  await user.type(screen.getByLabelText('شماره همراه'), '09123456789')
+  await user.click(screen.getByRole('button', { name: 'ادامه' }))
+  await user.type(await screen.findByLabelText('نام'), 'کاربر تست')
+  await user.click(screen.getByRole('button', { name: 'دریافت کد تأیید' }))
+  await user.type(await screen.findByLabelText('کد تأیید'), '123456')
+  await user.click(screen.getByRole('button', { name: 'تأیید و ورود' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('کد اشتباه است')
+  expect(replace).not.toHaveBeenCalled()
+  await user.click(screen.getByRole('button', { name: 'تغییر شماره موبایل' }))
+  expect(screen.getByLabelText('شماره همراه')).toBeInTheDocument()
+})
+
+it('accepts Persian digits and returns to the selected book after login', async () => {
+  window.history.replaceState(null,'','/login?next=%2Flibrary%2Fbook-1')
+  try {
+    vi.mocked(fetch).mockResolvedValueOnce(Response.json({ success:true })).mockResolvedValueOnce(Response.json({ success:true }))
+    const user=userEvent.setup()
+    render(<LoginPage />)
+    await user.type(screen.getByLabelText('شماره همراه'),'۰۹۱۲۳۴۵۶۷۸۹')
+    expect(screen.getByLabelText('شماره همراه')).toHaveValue('09123456789')
+    await user.click(screen.getByRole('button',{name:'ادامه'}))
+    await user.type(screen.getByLabelText('نام',{exact:true}),'کاربر تست')
+    await user.click(screen.getByRole('button',{name:'دریافت کد تأیید'}))
+    await user.type(await screen.findByLabelText('کد تأیید',{exact:true}),'۱۲۳۴۵۶')
+    await user.click(screen.getByRole('button',{name:'تأیید و ورود'}))
+    await waitFor(()=>expect(replace).toHaveBeenCalledWith('/library/book-1'))
+  } finally {window.history.replaceState(null,'','/')}
+})
+it('explains a network failure and leaves the login form ready to retry',async()=>{
+  vi.mocked(fetch).mockRejectedValueOnce(new TypeError('Failed to fetch'))
+  const user=userEvent.setup()
+  render(<LoginPage />)
+  await user.type(screen.getByLabelText('شماره همراه'),'09123456789')
+  await user.click(screen.getByRole('button',{name:'ادامه'}))
+  await user.type(screen.getByLabelText('نام',{exact:true}),'کاربر تست')
+  await user.click(screen.getByRole('button',{name:'دریافت کد تأیید'}))
+  expect(await screen.findByRole('alert')).toHaveTextContent('ارتباط برقرار نشد')
+  expect(screen.getByRole('button',{name:'دریافت کد تأیید'})).toBeEnabled()
+})

@@ -10,4 +10,8 @@ npm-debug.log*
 !.env.example
 generated
 uploads
+coverage
+playwright-report
+test-results
+.npm
 README.md

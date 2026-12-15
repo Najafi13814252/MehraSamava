@@ -1,4 +1,5 @@
 import Image from "next/image"
+import EmptyState from "@/components/feedback/empty-state"
 import { notFound, redirect } from "next/navigation"
 import { ArrowRight02Icon, Clock01Icon, PlayIcon } from "@hugeicons/core-free-icons"
 import { HugeiconsIcon } from "@hugeicons/react"
@@ -34,7 +35,7 @@ async function ChaptersList({
     const backHref = `/library/${bookId}/listen${currentId ? `?chapter=${currentId}` : ""}`
 
     return (
-        <section className="absolute top-0 min-h-screen w-full bg-white">
+        <section className="mx-auto w-full max-w-3xl rounded-2xl border border-gray-middle bg-white">
             {/* Header */}
             <a
                 href={backHref}
@@ -63,9 +64,7 @@ async function ChaptersList({
 
             {/* Chapters */}
             {chapters.length === 0 ? (
-                <p className="p-6 text-center text-sm text-foreground-2">
-                    برای این کتاب هنوز فصلی ثبت نشده است.
-                </p>
+                <EmptyState title="هنوز فصلی برای پخش آماده نیست" description="پس از انتشار، فصل‌ها در این فهرست نمایش داده می‌شوند." href={`/library/${bookId}`} action="بازگشت به معرفی کتاب" />
             ) : (
                 <ol className="divide-y divide-gray-light px-4">
                     {chapters.map((chapter, i) => {

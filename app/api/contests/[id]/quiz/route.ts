@@ -1,3 +1,5 @@
+import { readJson, requestError } from "@/lib/security/request"
+import { limitRequest } from "@/lib/security/rate-limit"
 import { NextRequest, NextResponse } from "next/server"
 import { z } from "zod"
 
@@ -30,8 +32,11 @@ export async function POST(
     let json: unknown
 
     try {
-        json = await req.json()
-    } catch {
+        json = await readJson(req)
+        await limitRequest(req, "quiz-submit", user.id, 10)
+    } catch (error) {
+        const response = requestError(error)
+        if (response) return response
         return NextResponse.json(
             { message: "اطلاعات ارسالی نامعتبر است." },
             { status: 400 }
@@ -83,6 +88,7 @@ export async function POST(
 
         await prisma.$transaction(
             async (tx) => {
+                await assertCanParticipate(user.id, id, tx)
                 const existing = await tx.contestEntry.findUnique({
                     where: {
                         contestId_userId: {

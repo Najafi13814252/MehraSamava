@@ -10,7 +10,11 @@ const bannerSchema = z.object({
     title: z.string().trim().min(2, "عنوان را وارد کنید").max(100),
     imageUrl: z.string().startsWith("/api/files/images/", "تصویر آپلود نشده است"),
     imageKey: z.string().regex(/^images\/[\w-]+\.\w+$/, "تصویر آپلود نشده است"),
-    link: z.string().trim().optional().or(z.literal("")),
+    link: z.string().trim().max(2048).refine(value => {
+        if (!value) return true
+        if (value.startsWith("/") && !value.startsWith("//") && !value.includes("\\")) return true
+        try { return new URL(value).protocol === "https:" } catch { return false }
+    }, "لینک باید مسیر داخلی یا آدرس HTTPS باشد.").optional(),
 })
 
 export async function createBanner(input: unknown) {

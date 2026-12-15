@@ -30,6 +30,7 @@ export default async function UserLibrary() {
                 <p className="py-10 text-center text-sm text-gray-500">
                     برای مشاهده کتابخانه ابتدا وارد حساب کاربری شوید.
                 </p>
+                <Link href="/login" className="inline-flex min-h-11 items-center px-4 text-sm text-primary">ورود و مشاهده کتابخانه</Link>
             </section>
         );
     }
@@ -81,11 +82,11 @@ export default async function UserLibrary() {
                     </Link>
                 </div>
             ) : (
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 gap-5 min-[400px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                     {books.map((book) => (
                         <Link
                             key={book.id}
-                            href={`/library/${book.id}`}
+                            href={`/library/${book.id}/listen`}
                             className="rounded-xl border border-gray-light p-2 transition-colors hover:border-primary"
                         >
                             <div className="relative aspect-3/3.5 overflow-hidden rounded-lg">

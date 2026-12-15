@@ -1,0 +1,38 @@
+# Include these zones in nginx's http {} block.
+limit_req_zone $binary_remote_addr zone=mehra_api:10m rate=20r/s;
+limit_req_zone $binary_remote_addr zone=mehra_otp:10m rate=6r/m;
+limit_conn_zone $binary_remote_addr zone=mehra_upload:10m;
+
+# Merge these settings/locations into the existing TLS server {} block.
+# Set CLIENT_IP_HEADER=x-real-ip only if the app port cannot be reached directly.
+# Never accept a client-supplied forwarding header as the real client address.
+client_max_body_size 1m;
+client_body_timeout 30s;
+proxy_read_timeout 60s;
+proxy_set_header Host $host;
+proxy_set_header X-Real-IP $remote_addr;
+proxy_set_header X-Forwarded-Proto $scheme;
+
+location = /api/send-otp {
+    client_max_body_size 16k;
+    limit_req zone=mehra_otp burst=3 nodelay;
+    proxy_pass http://127.0.0.1:3000;
+}
+location = /api/upload {
+    client_max_body_size 301m;
+    limit_conn mehra_upload 1;
+    proxy_pass http://127.0.0.1:3000;
+}
+location ~ ^/api/contests/[^/]+/voice$ {
+    client_max_body_size 21m;
+    limit_conn mehra_upload 2;
+    proxy_pass http://127.0.0.1:3000;
+}
+location /api/ {
+    client_max_body_size 16k;
+    limit_req zone=mehra_api burst=40 nodelay;
+    proxy_pass http://127.0.0.1:3000;
+}
+location / {
+    proxy_pass http://127.0.0.1:3000;
+}

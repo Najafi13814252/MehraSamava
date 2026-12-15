@@ -3,7 +3,7 @@ import { z } from "zod"
 export const chapterSchema = z.object({
     id: z.string().optional(),
     title: z.string().trim().min(1, "عنوان فصل را وارد کنید").max(150),
-    audioKey: z.string().min(1, "فایل صوتی فصل آپلود نشده است"),
+    audioKey: z.string().regex(/^audio\/[\w-]+\.(mp3|m4a|wav)$/, "فایل صوتی فصل آپلود نشده است"),
     audioName: z.string().max(255),
     duration: z.number().int().min(0),
 })
@@ -15,12 +15,12 @@ export const bookSchema = z.object({
     narrator: z.string().trim().min(2, "نام گوینده را وارد کنید"),
     publisher: z.string().trim().min(2, "نام ناشر را وارد کنید"),
     audioPublishing: z.string().trim().min(2, "نام ناشر صوتی را وارد کنید"),
-    price: z.number().int().min(0),            // تومان
+    price: z.number().int().min(0).max(214748364),            // تومان
     discount: z.number().int().min(0).max(100),
     period: z.number().int().min(1),
     isPublished: z.boolean(),
-    imageUrl: z.string().min(1, "جلد کتاب آپلود نشده است"),
-    imageKey: z.string(),
+    imageUrl: z.string().regex(/^\/api\/files\/images\/[\w-]+\.(jpg|png|webp)$/, "جلد کتاب آپلود نشده است"),
+    imageKey: z.string().regex(/^images\/[\w-]+\.(jpg|png|webp)$/),
     chapters: z.array(chapterSchema).min(1, "حداقل یک فصل لازم است").max(60),
 })
 

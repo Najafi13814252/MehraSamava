@@ -129,15 +129,17 @@ export function getMehraPaymentUrl(authority: string) {
 export async function verifyMehraPayment({
     authority,
     refId,
+    expectedAmount,
 }: {
     authority: string;
     refId: number;
+    expectedAmount?: number;
 }) {
     if (isMockMode()) {
         return {
             success: true,
-            amount: undefined,
-            refId: undefined,
+            amount: expectedAmount,
+            refId,
             cardPan: undefined,
             message: "mock",
             raw: null,

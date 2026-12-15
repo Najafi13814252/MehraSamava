@@ -1,7 +1,7 @@
 // components/custom/jalali-datetime-picker.tsx
 "use client"
 
-import { useEffect, useState } from "react"
+import { useSyncExternalStore } from "react"
 import DatePicker, { DateObject } from "react-multi-date-picker"
 import TimePicker from "react-multi-date-picker/plugins/time_picker"
 import persian from "react-date-object/calendars/persian"
@@ -14,10 +14,13 @@ type Props = {
     placeholder?: string
 }
 
+const subscribe = () => () => {}
+const clientSnapshot = () => true
+const serverSnapshot = () => false
+
 export default function JalaliDateTimePicker({ value, onChange, placeholder = "انتخاب تاریخ و ساعت" }: Props) {
     // جلوگیری از ناهماهنگی hydration به‌خاطر اختلاف منطقه‌ی زمانی سرور و مرورگر
-    const [mounted, setMounted] = useState(false)
-    useEffect(() => setMounted(true), [])
+    const mounted = useSyncExternalStore(subscribe, clientSnapshot, serverSnapshot)
 
     const inputClass =
         "bg-gray-light border border-gray-middle rounded-lg py-2 px-3 outline-none focus:border-gray-400 text-sm w-full"

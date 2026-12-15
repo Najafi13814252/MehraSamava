@@ -1,18 +1,5 @@
-import { ArrowRight02Icon } from "@hugeicons/core-free-icons"
-import { HugeiconsIcon } from "@hugeicons/react"
 import Link from "next/link"
 import { ReactNode } from "react"
-
-export default function CartLayout({ children }: { children: ReactNode }) {
-    return (
-        <div className="flex min-h-screen flex-col">
-            <div className="flex items-center gap-x-2 border-b border-gray-middle p-3 text-sm font-bold">
-                <Link href="/library">
-                <HugeiconsIcon icon={ArrowRight02Icon} className="size-5"/>
-                </Link>
-                <header className="">سبد خرید</header>
-            </div>
-            <main className="flex-1 px-4 pb-28 pt-4">{children}</main>
-        </div>
-    )
+export default function TransactionLayout({ children }: { children: ReactNode }) {
+ return <div className="min-h-screen bg-gray-light"><header className="border-b border-gray-middle bg-white"><div className="transaction-shell flex flex-wrap items-center justify-between gap-4 !py-5"><h1 className="font-bold">سبد خرید</h1><Link href="/library" className="text-sm text-primary">ادامهٔ انتخاب کتاب ←</Link></div></header><main id="main-content" className="transaction-shell">{children}</main></div>
 }

@@ -44,6 +44,7 @@ export default async function UserPayments() {
                 <p className="py-10 text-center text-sm text-gray-500">
                     برای مشاهده تاریخچه پرداخت‌ها ابتدا وارد حساب کاربری شوید.
                 </p>
+                <Link href="/login" className="inline-flex min-h-11 items-center px-4 text-sm text-primary">ورود و مشاهده پرداخت‌ها</Link>
             </section>
         );
     }
@@ -86,6 +87,7 @@ export default async function UserPayments() {
                     <p className="mt-2 text-sm text-gray-500">
                         بعد از انجام اولین خرید، تراکنش شما در این قسمت نمایش داده می‌شود.
                     </p>
+                    <Link href="/library" className="mt-5 inline-flex min-h-11 items-center rounded-lg bg-primary px-5 text-sm text-white">انتخاب کتاب صوتی</Link>
                 </div>
             ) : (
                 <div className="space-y-3">

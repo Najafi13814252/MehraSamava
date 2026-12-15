@@ -4,13 +4,14 @@ import { redirect } from "next/navigation"
 import { getCurrentUser } from "@/lib/auth/session"
 import { getCartItems } from "@/data/cart"
 import CheckoutForm from "./checkout-form"
+import EmptyState from "@/components/feedback/empty-state"
 
 async function Invoice() {
     const user = await getCurrentUser()
-    if (!user) redirect("/")
+    if (!user) redirect("/login?next=%2Fcheckout")
 
     const { items, total } = await getCartItems(user.id)
-    if (items.length === 0) redirect("/cart")
+    if (items.length === 0) return <EmptyState title="هنوز کتابی برای پرداخت انتخاب نکرده‌اید" description="کتاب دلخواهتان را به سبد اضافه کنید؛ سپس خلاصه سفارش و مبلغ نهایی اینجا نمایش داده می‌شود." href="/library" action="انتخاب کتاب صوتی" />
 
     return (
         <div className="space-y-6">

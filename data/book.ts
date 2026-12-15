@@ -4,14 +4,22 @@ import { prisma } from '@/lib/prisma'
 import { cacheLife, cacheTag } from 'next/cache'
 
 export async function getBooks() {
-    "use cache"
+    // The library calls this after connection(); read current catalog data,
+    // including changes made by imports and the standalone demo seed.
     const books = await prisma.book.findMany({
+        where: { isPublished: true },
         select: {
             id: true,
             imageUrl: true,
             title: true,
-            discount: true
-        }
+            discount: true,
+            price: true,
+            author: true,
+            narrator: true,
+            durationSec: true,
+            period: true,
+        },
+        orderBy: { period: 'asc' },
     })
 
     return books
@@ -19,9 +27,10 @@ export async function getBooks() {
 
 export async function getBookById(bookId: string) {
     "use cache"
+    cacheTag(`book:${bookId}`)
     const book = await prisma.book.findUnique({
         where: {
-            id: bookId
+            id: bookId, isPublished: true
         }
     })
 
@@ -32,7 +41,7 @@ export async function getAudiobook(bookId: string) {
     "use cache"
     const audioBook = await prisma.book.findUnique({
         where: {
-            id: bookId
+            id: bookId, isPublished: true
         },
         select: {
             title: true,

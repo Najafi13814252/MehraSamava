@@ -16,7 +16,7 @@ export interface SepCallbackData {
 }
 
 export async function handleSepCallback(data: SepCallbackData) {
-    if (!data.Token || !data.ResNum || !data.RefNum) {
+    if (!data.Token || !data.ResNum || !data.RefNum || data.Token.length > 512 || data.ResNum.length > 128 || data.RefNum.length > 128) {
         return { status: "failed" as const };
     }
 
@@ -54,27 +54,9 @@ export async function handleSepCallback(data: SepCallbackData) {
         };
     }
 
-    if (payment.status === "FAILED") {
-        return {
-            status: "failed" as const,
-            orderId: payment.orderId,
-        };
-    }
-
     // در مستند نسخه 3.6 وضعیت موفق:
     // State = OK و Status = 2
     if (data.State !== "OK" || data.Status !== "2") {
-        return {
-            status: "failed" as const,
-            orderId: payment.orderId,
-        };
-    }
-
-    // جلوگیری از تغییر شناسه مرجع در Callbackهای تکراری
-    if (
-        payment.gatewayRef &&
-        payment.gatewayRef !== data.RefNum
-    ) {
         return {
             status: "failed" as const,
             orderId: payment.orderId,
@@ -91,11 +73,11 @@ export async function handleSepCallback(data: SepCallbackData) {
             await prisma.payment.updateMany({
                 where: {
                     id: payment.id,
-                    status: { in: ["PENDING", "UNKNOWN"] },
+                    status: { in: ["PENDING", "UNKNOWN", "FAILED"] },
                 },
                 data: {
                     status: "UNKNOWN",
-                    gatewayRef: data.RefNum,
+                    candidateRef: data.RefNum,
                     gatewayCode: verification.resultCode,
                     gatewayMessage: verification.message,
                 },
@@ -112,11 +94,12 @@ export async function handleSepCallback(data: SepCallbackData) {
             const updated = await tx.payment.updateMany({
                 where: {
                     id: payment.id,
-                    status: { in: ["PENDING", "UNKNOWN"] },
+                    status: { in: ["PENDING", "UNKNOWN", "FAILED"] },
                 },
                 data: {
                     status: "PAID",
                     gatewayRef: data.RefNum,
+                    candidateRef: null,
                     gatewayCode: 0,
                     gatewayMessage: JSON.stringify({
                         traceNo: data.TraceNo ?? null,
@@ -136,10 +119,7 @@ export async function handleSepCallback(data: SepCallbackData) {
             }
 
             await tx.order.updateMany({
-                where: {
-                    id: payment.orderId,
-                    status: "PENDING",
-                },
+                where: { id: payment.orderId },
                 data: {
                     status: "PAID",
                     paidAt: new Date(),
@@ -167,11 +147,11 @@ export async function handleSepCallback(data: SepCallbackData) {
         await prisma.payment.updateMany({
             where: {
                 id: payment.id,
-                status: { in: ["PENDING", "UNKNOWN"] },
+                status: { in: ["PENDING", "UNKNOWN", "FAILED"] },
             },
             data: {
                 status: "UNKNOWN",
-                gatewayRef: data.RefNum,
+                candidateRef: data.RefNum,
                 gatewayMessage: "SEP verification request failed",
             },
         });

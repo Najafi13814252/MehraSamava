@@ -1,6 +1,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 
+import { getCurrentUser } from "@/lib/auth/session";
 import { prisma } from "@/lib/prisma";
 import { getSepGatewayUrl } from "@/lib/payment/sep";
 
@@ -19,6 +20,8 @@ function escapeHtml(value: string) {
 }
 
 export async function GET(request: NextRequest) {
+    const user = await getCurrentUser();
+    if (!user) return new NextResponse(null, { status: 401 });
     const paymentId = request.nextUrl.searchParams.get("paymentId");
 
     if (!paymentId) {
@@ -29,6 +32,7 @@ export async function GET(request: NextRequest) {
         where: { id: paymentId },
         select: {
             id: true,
+            order: { select: { userId: true } },
             authority: true,
             provider: true,
             status: true,
@@ -37,6 +41,7 @@ export async function GET(request: NextRequest) {
 
     if (
         !payment ||
+        payment.order.userId !== user.id ||
         payment.provider !== "ONLINE" ||
         payment.status !== "PENDING" ||
         !payment.authority
